@@ -1,8 +1,11 @@
 name: Sync Esports Matches
 
 on:
+  # ASIL TETIK pg_cron (backend/sql/mac_senkron_tetik.sql): her saat :05'te workflow_dispatch.
+  # GitHub saatlik schedule'i eliyor: Kasim sonunda gunde 2-3 kosu, 1-2 Aralik arasi 22 saat
+  # hic kosu yoktu (saglik raporu "sync-matches 12 saattir basarili kosmadi").
+  # Asagidaki schedule YEDEK: son 50 dakikada dispatch kosusu varsa kontrol isi atlar.
   schedule:
-    # Her saat başı çalış
     - cron: '0 * * * *'
 
   # Manuel çalıştırma seçeneği
@@ -20,7 +23,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Yedek schedule, pg_cron'un baslattigi kosuyu tekrarlamasin.
+  kontrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+    outputs:
+      calistir: ${{ steps.k.outputs.calistir }}
+    steps:
+      - id: k
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          CALISTIR=true
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            SON=$(gh run list -R "${{ github.repository }}" --workflow sync-matches.yml --event workflow_dispatch --limit 1 --json createdAt -q '.[0].createdAt // ""')
+            if [ -n "$SON" ] && [ $(( $(date -u +%s) - $(date -u -d "$SON" +%s) )) -lt 3000 ]; then
+              echo "Son 50 dakikada dispatch kosusu var ($SON) - yedek kosu atlandi."
+              CALISTIR=false
+            fi
+          fi
+          echo "calistir=$CALISTIR" >> "$GITHUB_OUTPUT"
+
   match-sync:
+    needs: kontrol
+    if: needs.kontrol.outputs.calistir == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -64,7 +92,10 @@ jobs:
         # --limit 100 = PandaScore sayfa üst sınırı. 50'de kalınca 7 günlük pencerede
         # CS2 (152 maç) ve LoL (93) kırpılıyordu → maçlar ancak zamanla listenin
         # başına kaydıkça giriyordu. 100 bu gecikmeyi büyük ölçüde kapatır.
-        run: python run.py --all-games --limit 100 --predict --stats
+        # --turnuva-tazele: yukarısı yalnız yaklaşan maçları çeker; koşular arasında
+        # başlayıp biten (TBD'yken atılmış) maç ve sonradan düzelen takım için süren/son
+        # 3 günde biten S/A/B turnuvalarının biten maçları turnuva bazında yeniden çekilir.
+        run: python run.py --all-games --limit 100 --turnuva-tazele --predict --stats
 
       - name: Generate AI news articles
         env:
@@ -111,6 +142,8 @@ jobs:
             -d @/tmp/alert.json
           echo
   roster-sync:
+    needs: kontrol
+    if: needs.kontrol.outputs.calistir == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:

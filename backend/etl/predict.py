@@ -22,6 +22,18 @@ logger = logging.getLogger(__name__)
 ELO_BASE = 1500.0
 CONFIDENT_PROB = 0.65  # "güvenli tahmin" eşiği (favori olasılığı) — trust signal
 
+# Geçmişsiz takım koruması (2 Aralık 2026): büyük etkinliklerde takım geçici adla oynuyor,
+# PandaScore yeni bir takım açıyor (PGL Major Singapore: PARIVISION → "PVISION", ayrıca
+# "THE ONE", "GOSH"; Temmuz EWC: "MIBR LOS"…). Yeni kimlik 1500'den başlayınca köklü
+# takıma %8-10 şans verildi; bu maçlarda isabet 13'te 6, Major'ın geri kalanında 45'te 28.
+# C/D'de az geçmişli takım gerçekten yeni, isabet farkı yok (90 gün: %63,9 / %62,9) →
+# kural yalnız S/A. Tahmin 50/50 yazılır: arayüzde "başa baş", isabet sicili ve sürpriz
+# haberi 50/50'yi saymaz. Geçmiş tahminlere dokunulmaz (sicil olduğu gibi kalır).
+# Eşik 10: 4-5 galibiyetten sonra Elo hâlâ ~1600 (köklü takımlar ~1750+); S/A'da <10 maçlı
+# takım 90 günde yalnız bu geçici adlardı (13 maç), normal dönemde kural pek tetiklenmez.
+YENI_TAKIM_MAC_ESIGI = 10
+YENI_TAKIM_SEVIYELERI = ('S', 'A')
+
 
 class MatchPredictor:
     """Elo rating tabanlı maç sonucu tahmini."""
@@ -96,20 +108,33 @@ class MatchPredictor:
         rb = self._ratings.get(team_b_id, self.base)
         return self._expected(ra, rb)
 
+    def _tahmin(self, team_a_id, team_b_id, tier) -> float:
+        """Yazılacak A olasılığı: S/A maçında taraflardan biri geçmişsizse 0.5
+        (bkz. YENI_TAKIM_MAC_ESIGI), değilse Elo."""
+        self._ensure_ratings()
+        if str(tier or '').upper() in YENI_TAKIM_SEVIYELERI and min(
+                self._games.get(team_a_id, 0), self._games.get(team_b_id, 0)) < YENI_TAKIM_MAC_ESIGI:
+            return 0.5
+        return self.win_probability(team_a_id, team_b_id)
+
     # ── Tahmin yazımı ─────────────────────────────────────────────────────────
     def predict_match(self, match_id) -> Optional[dict]:
         """Tek maç için güncel Elo'ya göre tahmin üretir ve DB'ye yazar."""
         with Database.get_connection() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    "SELECT id, team_a_id, team_b_id FROM matches WHERE id = %s",
+                    """
+                    SELECT m.id, m.team_a_id, m.team_b_id, t.tier
+                    FROM matches m LEFT JOIN tournaments t ON t.id = m.tournament_id
+                    WHERE m.id = %s
+                    """,
                     (match_id,),
                 )
                 row = cur.fetchone()
                 if not row:
                     return None
-                _id, a, b = row
-                prob_a = self.win_probability(a, b)
+                _id, a, b, tier = row
+                prob_a = self._tahmin(a, b, tier)
                 prob_b = 1.0 - prob_a
                 confidence = abs(prob_a - prob_b)
                 cur.execute(
@@ -134,18 +159,21 @@ class MatchPredictor:
             with conn.cursor() as cur:
                 cur.execute(
                     """
-                    SELECT id, team_a_id, team_b_id
-                    FROM matches
-                    WHERE status = 'not_started' AND scheduled_at > NOW()
-                      AND team_a_id IS NOT NULL AND team_b_id IS NOT NULL
-                    ORDER BY scheduled_at ASC
+                    SELECT m.id, m.team_a_id, m.team_b_id, t.tier
+                    FROM matches m LEFT JOIN tournaments t ON t.id = m.tournament_id
+                    WHERE m.status = 'not_started' AND m.scheduled_at > NOW()
+                      AND m.team_a_id IS NOT NULL AND m.team_b_id IS NOT NULL
+                    ORDER BY m.scheduled_at ASC
                     LIMIT %s
                     """,
                     (limit,),
                 )
                 rows = cur.fetchall()
-                for _id, a, b in rows:
-                    prob_a = self.win_probability(a, b)
+                korunan = 0
+                for _id, a, b, tier in rows:
+                    prob_a = self._tahmin(a, b, tier)
+                    if prob_a == 0.5 and self.win_probability(a, b) != 0.5:
+                        korunan += 1
                     prob_b = 1.0 - prob_a
                     conf = abs(prob_a - prob_b)
                     cur.execute(
@@ -154,7 +182,8 @@ class MatchPredictor:
                     )
                     predictions.append({'match_id': _id, 'team_a_prob': prob_a, 'team_b_prob': prob_b, 'confidence': conf})
                 conn.commit()
-        logger.info(f"✅ {len(predictions)} yaklaşan maç tahmini güncellendi")
+        logger.info(f"✅ {len(predictions)} yaklaşan maç tahmini güncellendi"
+                    f" ({korunan} S/A maçında geçmişsiz takım → 50/50)")
         return predictions
 
     def predict_finished_matches(self, limit: Optional[int] = None) -> list:

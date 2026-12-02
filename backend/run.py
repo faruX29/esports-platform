@@ -127,6 +127,16 @@ def main():
     )
 
     parser.add_argument(
+        '--turnuva-tazele',
+        type=int,
+        nargs='?',
+        const=3,
+        default=None,
+        metavar='GUN',
+        help='Süren ya da son GUN günde (varsayılan 3) biten S/A/B turnuvalarının biten '
+             'maçlarını turnuva bazında yeniden çek (eksik maç, sonradan düzelen takım)',
+    )
+    parser.add_argument(
         '--fix-stale',
         action='store_true',
         help='X saat önce başlamış ama hâlâ running olan maçları finished yap',
@@ -349,6 +359,10 @@ def main():
         logger.info("=" * 60)
     else:
         logger.info("\nℹ️ Skipping PandaScore match sync (yalnız içerik/kadro işi).")
+
+    # Tahmin/istatistikten ÖNCE: eksik biten maçlar Elo geçmişine de girsin.
+    if args.turnuva_tazele is not None:
+        syncer.tazele_aktif_turnuvalar(gun=args.turnuva_tazele)
 
     # AI Predictions
     if args.predict:

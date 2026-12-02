@@ -246,6 +246,26 @@ _PLAYOFF_KESME_RE = re.compile(r"\b(play-?off)(l[ae]r[ıi]?)?['’]([a-zçğıö
 _SEZON_RE = re.compile(r"\b[Ss]ezon (\d+)\b")
 
 
+# Yarım başlık (2 Aralık 2026): LLM başlığı edat/bağlaçta bırakabiliyor ("…MOUZ Karşısında
+# Fextopus Tahminine Rağmen"). Kod başlığı kesmiyor; son kelime devam isteyen bir sözcükse
+# ya da başlık noktalamayla bitiyorsa _uret_makale bir kez yeniden yazdırır. "…X Karşısında"
+# / "…X'e Karşı" bilerek yok: fiilsiz manşet kalıbı, 1.800 haberde ~30 kez geçiyor.
+_YARIM_SON_KELIMELER = frozenset({
+    "rağmen", "ile", "ve", "veya", "ya", "ama", "fakat", "ancak",
+    "için", "gibi", "göre", "kadar", "sonra", "önce", "dolayı", "üzere", "ki", "da", "de",
+})
+
+
+def yarim_baslik(baslik: str) -> bool:
+    s = str(baslik or "").strip()
+    if not s:
+        return False
+    if s[-1] in ",:;-–—(":
+        return True
+    son = s.split()[-1].strip("\"'’”").replace("I", "ı").replace("İ", "i").lower()
+    return son in _YARIM_SON_KELIMELER
+
+
 def yazim_duzelt(article: dict, rapor: str = "") -> dict:
     """Başlık/özet/gövdede playoff kesmesini kaldırır; raporda 'Season N' geçiyorsa
     LLM'in çevirdiği 'Sezon N'yi geri alır (özel adın parçası)."""
@@ -1511,15 +1531,24 @@ class NewsGenerator:
             return None
         haric = frozenset(dolgu_bul(user_prompt))
         bulunan = makale_dolgusu(article, haric)
-        if not bulunan:
+        yarim = yarim_baslik(article.get("title", ""))
+        if not bulunan and not yarim:
             return yazim_duzelt(article, user_prompt)
-        logger.info("✍️  %s: dolgu var (%s), yeniden yazdırılıyor", ref_id, ", ".join(bulunan))
-        duzeltme = (
-            user_prompt
-            + "\n\nÖNCEKİ YANITINDA YASAK İFADELER VARDI: "
-            + ", ".join(f"'{b}'" for b in bulunan)
-            + ". Bunları ve benzeri dolgu cümlelerini kullanmadan, yalnız rapordaki olgularla yeniden yaz."
-        )
+        notlar = []
+        if bulunan:
+            logger.info("✍️  %s: dolgu var (%s), yeniden yazdırılıyor", ref_id, ", ".join(bulunan))
+            notlar.append(
+                "ÖNCEKİ YANITINDA YASAK İFADELER VARDI: "
+                + ", ".join(f"'{b}'" for b in bulunan)
+                + ". Bunları ve benzeri dolgu cümlelerini kullanmadan, yalnız rapordaki olgularla yeniden yaz."
+            )
+        if yarim:
+            logger.info("✍️  %s: başlık yarım (%s), yeniden yazdırılıyor", ref_id, article.get("title", ""))
+            notlar.append(
+                f"ÖNCEKİ BAŞLIK YARIM KALDI: \"{article.get('title', '')}\". Başlık tamamlanmış bir "
+                "ifade olsun; 'rağmen', 'karşı', 've', 'ile' gibi devam isteyen bir sözcükle bitmesin."
+            )
+        duzeltme = user_prompt + "\n\n" + "\n".join(notlar)
         raw2 = self._generate_with_backoff(duzeltme, ref_id, system_prompt=system_prompt)
         article2 = self._parse_llm_json(raw2) if raw2 else None
         if article2 is not None:
@@ -1530,6 +1559,8 @@ class NewsGenerator:
             logger.warning("✂️  %s: ikinci yanıtta da dolgu (%s), %d cümle çıkarıldı%s", ref_id,
                            ", ".join(kalan), atilan,
                            "; başlıkta kaldı" if dolgu_bul(article.get("title", ""), haric) else "")
+        if yarim_baslik(article.get("title", "")):
+            logger.warning("✂️  %s: ikinci yanıtta da başlık yarım: %s", ref_id, article.get("title", ""))
         return yazim_duzelt(article, user_prompt)
 
     # "Please retry in 47 seconds." veya "retry in 47.3s" gibi API mesajlarını yakalar

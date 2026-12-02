@@ -342,7 +342,12 @@ function matchListHtml(origin, rows, heading) {
     const skorlu = m.status !== 'not_started' && m.team_a_score != null && m.team_b_score != null
     const sc = skorlu ? ` ${m.team_a_score}-${m.team_b_score} ` : ' vs '
     const tarih = trTarih(m.scheduled_at)
-    const canli = m.status === 'running' ? ' (canlı)' : ''
+    // Saati 20 dk geçmiş başlamamış maç SPA'da "Sonuç bekleniyor" (theme.js saatiGecti);
+    // bot da aynısını görsün (2 Ara denetimi: senkron gecikince 6 sa süzgecine kadar
+    // "Yaklaşan" listesinde dünkü maç etiketsiz duruyordu).
+    const bekliyor = m.status === 'not_started' && m.scheduled_at &&
+      new Date(m.scheduled_at).getTime() < Date.now() - 20 * 60000
+    const canli = m.status === 'running' ? ' (canlı)' : bekliyor ? ' (sonuç bekleniyor)' : ''
     return `<li><a href="${origin}/match/${m.id}">${esc(an)}${sc}${esc(bn)}</a>${canli}${tarih ? ` — ${tarih}` : ''}</li>`
   }).join('')
   return `<h2>${esc(heading)}</h2><ul>${items}</ul>`

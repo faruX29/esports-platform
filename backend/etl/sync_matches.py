@@ -529,6 +529,65 @@ class MatchSyncer:
         )
         return total
 
+    # ── Aktif turnuvaların biten maçlarını tazele ─────────────────────────────
+    def tazele_aktif_turnuvalar(self, gun: int = 3, seviyeler=('S', 'A', 'B'),
+                                sinir: int = 25, pace: float = 0.3) -> dict:
+        """
+        Süren ya da son `gun` günde biten S/A/B turnuvalarının BİTMİŞ maçlarını
+        PandaScore'dan turnuva bazında çekip upsert eder (tam veri, lean değil).
+
+        NEDEN (2 Aralık 2026): saatlik senkron yalnız YAKLAŞAN maçları çeker; biten maç
+        bir daha sorulmaz. Rakibi belli olmayan (TBD) maç temizlikte atılır, iki ETL
+        koşusu arasında başlayıp biterse siteye hiç girmez; PandaScore biten maçın
+        takımını sonradan düzeltirse (PGL Major Stage 2: PARIVISION → PVISION) eski
+        takım kalır. 30 günde 12 S/A/B aşamasında 15 eksik maç vardı (Stage 1'de 8);
+        puan tablosunda aynı takım iki satır, 3-0 takım 2-0 görünüyordu.
+        Turnuva başına 1 istek; aktif S/A/B turnuva sayısı genelde < 10.
+        """
+        with Database.get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT t.id, g.slug
+                    FROM tournaments t
+                    JOIN games g ON g.id = t.game_id
+                    WHERE upper(t.tier) = ANY(%s)
+                      AND t.begin_at <= now() + interval '1 day'
+                      AND coalesce(t.end_at, now()) >= now() - make_interval(days => %s)
+                    ORDER BY t.begin_at DESC
+                    LIMIT %s
+                    """,
+                    (list(seviyeler), gun, sinir),
+                )
+                turnuvalar = cur.fetchall()
+
+        sonuc = {"turnuva": len(turnuvalar), "cekilen": 0, "yazilan": 0}
+        for tid, slug in turnuvalar:
+            try:
+                batch, sayfa = [], 1
+                while True:
+                    ms = self.client.get_matches_by_tournament(slug, tid, page=sayfa, per_page=100)
+                    if not ms:
+                        break
+                    batch.extend(ms)
+                    if len(ms) < 100:
+                        break
+                    sayfa += 1
+                    time.sleep(pace)
+                sonuc["cekilen"] += len(batch)
+                temiz = [c for c in (DataCleaner.clean_match_data(m) for m in batch) if c]
+                if temiz:
+                    sonuc["yazilan"] += self._upsert_matches(temiz)
+            except Exception as exc:
+                logger.warning(f"⚠️  Turnuva {tid} tazelenemedi: {exc}")
+            time.sleep(pace)
+
+        logger.info(
+            f"🏆 Aktif turnuva tazeleme — {sonuc['turnuva']} turnuva, "
+            f"{sonuc['cekilen']} biten maç çekildi, {sonuc['yazilan']} upsert"
+        )
+        return sonuc
+
     # PandaScore videogame.slug bazen kanonik olmayan varyant döndürür
     # ('cs-go', 'league-of-legends'). Normalize etmezsek her varyant ayrı bir
     # games satırı yaratıyordu (mükerrer id 8/9 sorunu). Tek kanonik slug'a indir.

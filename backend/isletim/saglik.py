@@ -177,12 +177,18 @@ def mac_verisi(rapor, db):
                count(*) filter (where status = 'not_started'
                                   and scheduled_at between now() and now() + interval '48 hours'),
                count(*) filter (where status = 'not_started' and prediction_team_a is null
+                                  and tahmin_verisiz_takimlar is null
+                                  and scheduled_at between now() and now() + interval '48 hours'),
+               -- Fextopus bilerek yazmadı (S/A'da <10 maçlı takım, predict.py): arıza değil
+               count(*) filter (where status = 'not_started' and prediction_team_a is null
+                                  and tahmin_verisiz_takimlar is not null
                                   and scheduled_at between now() and now() + interval '48 hours')
         from matches
     """, (TAKILI_CANLI_SAAT,))
-    takili, gecikmis, yaklasan, tahminsiz = cur.fetchone()
+    takili, gecikmis, yaklasan, tahminsiz, verisiz = cur.fetchone()
     rapor.bilgi(f'{TAKILI_CANLI_SAAT} saattir canlı görünen: {takili}; 12 saati geçip başlamadı görünen: {gecikmis}')
-    rapor.bilgi(f'48 saat içindeki maç: {yaklasan}, tahminsiz: {tahminsiz}')
+    rapor.bilgi(f'48 saat içindeki maç: {yaklasan}, tahminsiz: {tahminsiz}'
+                + (f', yeterli veri yok (bilerek tahminsiz): {verisiz}' if verisiz else ''))
     if takili:
         # PandaScore'da donmuş maç (4 saat hareketsiz) zaten 'postponed' yazılır (canli.durum);
         # buraya düşen maç ya hâlâ hareketli (çok uzun maç) ya da senkron yolları çalışmıyor.

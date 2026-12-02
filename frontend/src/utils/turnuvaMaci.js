@@ -13,7 +13,7 @@ export const TURNUVA_MAC_SECIMI = `
   id, tournament_id, game_id, team_a_id, team_b_id, status, scheduled_at, begin_at,
   team_a_score, team_b_score, winner_id, number_of_games, match_type, name,
   round_info, bracket_type, serie_id,
-  prediction_team_a, prediction_team_b, prediction_confidence,
+  prediction_team_a, prediction_team_b, prediction_confidence, tahmin_verisiz_takimlar,
   round_ham:raw_data->>round_info,
   team_a:teams!matches_team_a_id_fkey(id, name, logo_url, acronym),
   team_b:teams!matches_team_b_id_fkey(id, name, logo_url, acronym),

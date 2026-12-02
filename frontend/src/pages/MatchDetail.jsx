@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { getBOFormat }                              from '../utils/matchFormat'
 import { deriveWinnerTeamId, correctedScores }      from '../utils/matchResult'
-import { isUncertainPrediction, fextopusSonucu }    from '../utils/prediction'
+import { isUncertainPrediction, fextopusSonucu, tahminVeriYok, verisizTakimAdlari, VERI_YOK_METNI } from '../utils/prediction'
 import { FlipNumber }                              from '../components/AnimatedNumber'
 import { Damga, SkorParlamasi }                   from '../components/Animasyon'
 import { useAcilisGecisi, useDegisimSayaci, useGorununce } from '../hooks/useHareket'
@@ -1510,6 +1510,9 @@ export default function MatchDetail() {
   const pctA  = tahminVar ? Math.round(Number(match.prediction_team_a) * 100) : null
   const pctB  = tahminVar ? 100 - pctA : null
   const predUncertain = tahminVar && isUncertainPrediction(match.prediction_team_a, match.prediction_team_b ?? (1 - match.prediction_team_a), match.prediction_confidence)
+  // S/A maçında geçmişi az takım varsa Fextopus bilerek tahmin yazmaz (utils/prediction.js)
+  const veriYok = tahminVeriYok(match)
+  const verisizAdlar = verisizTakimAdlari(match)
   // Seri kazananı winner_id ÖNCELİKLİ (güvenilir alan); skorlar ~%1.2 maçta ters-atanmış.
   const seriesWinner = isFin ? deriveWinnerTeamId(match) : null
   const aWon  = seriesWinner != null && seriesWinner === Number(aId)
@@ -1656,6 +1659,14 @@ export default function MatchDetail() {
             <div style={{ marginTop: 8, display: 'flex', justifyContent: 'center' }}>
               <PredictionAccuracyBadge variant="inline" />
             </div>
+          </div>}
+          {veriYok && <div style={{ marginTop: 18, maxWidth: 440, marginLeft: 'auto', marginRight: 'auto', textAlign: 'center' }}>
+            <div style={{ fontSize: yazi(11), fontWeight: 800, color: 'var(--text-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}><FextopusIcon size={14} /> {VERI_YOK_METNI}</div>
+            {verisizAdlar.length > 0 && (
+              <div style={{ marginTop: 4, fontSize: yazi(11), color: 'var(--text-3)' }}>
+                {verisizAdlar.join(' ve ')} için yeterli maç geçmişi yok; Fextopus bu maçta tahmin vermiyor.
+              </div>
+            )}
           </div>}
         </div>
 

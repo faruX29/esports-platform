@@ -70,7 +70,8 @@ def gunun_maclari(gun):
       SELECT m.id, ta.id, ta.name, ta.acronym, ta.logo_url,
                     tb.id, tb.name, tb.acronym, tb.logo_url,
              m.prediction_team_a, m.prediction_team_b, m.scheduled_at,
-             t.name, t.tier, g.slug, g.name, t.league_name, t.event_name
+             t.name, t.tier, g.slug, g.name, t.league_name, t.event_name,
+             m.tahmin_verisiz_takimlar
       FROM matches m
       JOIN tournaments t ON t.id = m.tournament_id
       JOIN games g       ON g.id = m.game_id
@@ -78,7 +79,7 @@ def gunun_maclari(gun):
       JOIN teams tb ON tb.id = m.team_b_id
       WHERE UPPER(LEFT(COALESCE(t.tier,''),1)) IN ('S','A')
         AND m.scheduled_at >= %s AND m.scheduled_at < %s
-        AND m.prediction_team_a IS NOT NULL
+        AND (m.prediction_team_a IS NOT NULL OR m.tahmin_verisiz_takimlar IS NOT NULL)
         AND COALESCE(t.event_name,'') <> ALL(%s)
       ORDER BY m.scheduled_at
     """
@@ -92,7 +93,10 @@ def gunun_maclari(gun):
         gruplar.setdefault((etiket, renk), []).append({
             'a_id': r[1], 'a': r[2], 'a_ac': r[3], 'a_logo': r[4],
             'b_id': r[5], 'b': r[6], 'b_ac': r[7], 'b_logo': r[8],
-            'pa': float(r[9]), 'pb': float(r[10]), 'saat': r[11], 'tur': r[12],
+            # pa None = Fextopus tahmin yazmadı: S/A'da <10 maçlı takım (predict.py)
+            'pa': None if r[9] is None else float(r[9]),
+            'pb': None if r[10] is None else float(r[10]), 'saat': r[11], 'tur': r[12],
+            'verisiz': [ad for tid, ad in ((r[1], r[2]), (r[5], r[6])) if tid in (r[18] or [])],
             'etkinlik': etkinlik_adi(r[16], r[17]),
             'lig': r[16], 'etk_ham': r[17],
             'oyun': etiket, 'ikon': IKON.get(etiket),
@@ -118,7 +122,7 @@ def tek_etkinlik(maclar):
 def sonraki_sa_gunu(gun, ufuk=14):
     """Maçsız günün e-postası için: `gun`den sonraki ilk S/A maç günü ve maç sayısı.
 
-    gunun_maclari ile AYNI filtreler (iki takım belli + tahmin var + radar dışı
+    gunun_maclari ile AYNI filtreler (iki takım belli + tahmin var ya da yeterli veri yok + radar dışı
     etkinlikler hariç) — yoksa e-posta "17 Eylül'de 2 maç" deyip radar o gün
     yine boş çıkabilirdi.
     """
@@ -130,7 +134,7 @@ def sonraki_sa_gunu(gun, ufuk=14):
       JOIN teams tb ON tb.id = m.team_b_id
       WHERE UPPER(LEFT(COALESCE(t.tier,''),1)) IN ('S','A')
         AND m.scheduled_at >= %s AND m.scheduled_at < %s
-        AND m.prediction_team_a IS NOT NULL
+        AND (m.prediction_team_a IS NOT NULL OR m.tahmin_verisiz_takimlar IS NOT NULL)
         AND COALESCE(t.event_name,'') <> ALL(%s)
       GROUP BY 1 ORDER BY 1 LIMIT 1
     """
@@ -292,7 +296,9 @@ def kare(oyun, renk, maclar, gun, ilerleme=1.0, glow=1.0, zoom=1.0, parca=None):
             ImageDraw.Draw(pn).rounded_rectangle([24, 0, W-24, 170], 28,
                 fill=(255,255,255,int(11*gec)), outline=(255,255,255,int(24*gec)), width=2)
             c.paste(pn, (0, y+kay), pn)
-        pa, pb = round(m['pa']*100), 100-round(m['pa']*100)
+        tahminli = m['pa'] is not None
+        pa = round(m['pa']*100) if tahminli else 50
+        pb = 100 - pa
         fav_a = pa >= pb
         favp  = max(pa, pb)
         gos   = int(favp*gec)
@@ -316,16 +322,20 @@ def kare(oyun, renk, maclar, gun, ilerleme=1.0, glow=1.0, zoom=1.0, parca=None):
         x0, x1 = 250, W-250
         by = y + kay + 62
         d.rounded_rectangle([x0, by, x1, by+16], 8, fill=sol(GRI, gec))
-        dolu = int((x1-x0) * (gos/100))
-        if fav_a:
-            if dolu > 3: d.rounded_rectangle([x0, by, x0+dolu, by+16], 8, fill=sol(MOR, gec))
-        else:
-            if dolu > 3: d.rounded_rectangle([x1-dolu, by, x1, by+16], 8, fill=sol(MOR, gec))
         f_p, f_s = _f('Inter-Bold.ttf', 46), _f('Inter-Regular.ttf', 34)
-        sa, sb = (f'%{gos}', f'%{100-gos}') if fav_a else (f'%{100-gos}', f'%{gos}')
-        d.text((x0, by-58), sa, font=f_p if fav_a else f_s, fill=sol(MOR if fav_a else FAINT, gec))
-        d.text((x1-d.textlength(sb, font=f_p if not fav_a else f_s), by-58), sb,
-               font=f_p if not fav_a else f_s, fill=sol(MOR if not fav_a else FAINT, gec))
+        if not tahminli:
+            # 50/50 çizilmez: iki takım eşit gibi okunur, yeni takım zayıf da olabilir
+            ort(d, by-50, 'Yeterli veri yok', f_s, sol(FAINT, gec))
+        else:
+            dolu = int((x1-x0) * (gos/100))
+            if fav_a:
+                if dolu > 3: d.rounded_rectangle([x0, by, x0+dolu, by+16], 8, fill=sol(MOR, gec))
+            else:
+                if dolu > 3: d.rounded_rectangle([x1-dolu, by, x1, by+16], 8, fill=sol(MOR, gec))
+            sa, sb = (f'%{gos}', f'%{100-gos}') if fav_a else (f'%{100-gos}', f'%{gos}')
+            d.text((x0, by-58), sa, font=f_p if fav_a else f_s, fill=sol(MOR if fav_a else FAINT, gec))
+            d.text((x1-d.textlength(sb, font=f_p if not fav_a else f_s), by-58), sb,
+                   font=f_p if not fav_a else f_s, fill=sol(MOR if not fav_a else FAINT, gec))
         st = (m['saat'] + timedelta(hours=3)).strftime('%H:%M')
         # Birleşik videoda satırın hangi oyuna ait olduğu görünmeli
         oik = m.get('ikon')
@@ -389,12 +399,15 @@ def _turk_mac(m):
 def paylasim_metni(oyun, maclar, gun):
     """Videonun yanına konacak hazır açıklama."""
     n = len(maclar)
-    # En emin ve en dengeli maçları bul
+    # En emin ve en dengeli maçları bul (yalnız tahminli maçlar; pa None = yeterli veri yok)
+    tahminli = [m for m in maclar if m['pa'] is not None]
     def favp(m):
         pa = round(m['pa']*100)
         return max(pa, 100-pa)
-    en_emin = max(maclar, key=favp)
-    en_dengeli = min(maclar, key=favp)
+    en_emin = max(tahminli, key=favp) if tahminli else None
+    en_dengeli = min(tahminli, key=favp) if tahminli else None
+    def verisiz_cumle(m):
+        return f"Fextopus bu maçta tahmin vermiyor: {' ve '.join(m['verisiz'])} için yeterli maç geçmişi yok."
     def taraflar(m):
         pa = round(m['pa']*100)
         return (m['a'], pa) if pa >= 100-pa else (m['b'], 100-pa)
@@ -405,17 +418,25 @@ def paylasim_metni(oyun, maclar, gun):
         ad = turk['a'] if _turk_mu(tid=turk['a_id']) else turk['b']
         rakip = turk['b'] if ad == turk['a'] else turk['a']
         saat = (turk['saat'] + timedelta(hours=3)).strftime('%H:%M')
-        pa = round(turk['pa']*100)
-        p_turk = pa if ad == turk['a'] else 100 - pa
-        kanca = f"{ad} bugün {saat}'te {rakip} karşısında. Fextopus'un tahmini: {ad} %{p_turk}."
+        if turk['pa'] is None:
+            kanca = f"{ad} bugün {saat}'te {rakip} karşısında. {verisiz_cumle(turk)}"
+        else:
+            pa = round(turk['pa']*100)
+            p_turk = pa if ad == turk['a'] else 100 - pa
+            kanca = f"{ad} bugün {saat}'te {rakip} karşısında. Fextopus'un tahmini: {ad} %{p_turk}."
     elif n == 1:
         # Tek maçlı günde "en dengeli/en emin maç" karşılaştırması anlamsızdı;
         # kurucu metni her seferinde elle düzeltiyordu (24 Eki).
         m = maclar[0]
-        ad, p = taraflar(m)
         saat = (m['saat'] + timedelta(hours=3)).strftime('%H:%M')
-        kanca = (f"Bugün tek maç var: {m['a']} - {m['b']}, saat {saat}. "
-                 f"Fextopus'un tahmini: {ad} %{p}.")
+        if m['pa'] is None:
+            kanca = f"Bugün tek maç var: {m['a']} - {m['b']}, saat {saat}. {verisiz_cumle(m)}"
+        else:
+            ad, p = taraflar(m)
+            kanca = (f"Bugün tek maç var: {m['a']} - {m['b']}, saat {saat}. "
+                     f"Fextopus'un tahmini: {ad} %{p}.")
+    elif not tahminli:
+        kanca = f"Bugün {n} maç var. Fextopus'ta bu maçlar için yeterli veri yok."
     elif favp(en_emin) >= 72:
         ad, p = taraflar(en_emin)
         kanca = f"Fextopus'un bugün en emin olduğu maç: {ad} %{p}."

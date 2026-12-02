@@ -19,7 +19,7 @@ import { DeepScoutBadge }                             from '../components/ScoutS
 import TrBadge                                        from '../components/TrBadge'
 import { deriveWinnerTeamId }                         from '../utils/matchResult'
 import { roundLabel }                                 from '../utils/roundLabel'
-import { isUncertainPrediction }                      from '../utils/prediction'
+import { isUncertainPrediction, tahminVeriYok }       from '../utils/prediction'
 import { useAcilisGecisi, useGorununce, hareketAzalt } from '../hooks/useHareket'
 import { Sirayla } from '../components/Animasyon'
 import { KartLink }                                   from '../components/KartLink'
@@ -969,6 +969,12 @@ export const MatchListCard = memo(function MatchListCard({ m, gc }) {
 
         {/* AI tahmin çubuğu — yaklaşan/canlı maçlar (bitmişte skor zaten var) */}
         {m.status !== 'finished' && m.prediction_team_a != null && m.prediction_team_b != null && <TurnuvaOlasilikCubugu m={m} />}
+        {m.status !== 'finished' && tahminVeriYok(m) && (
+          <div style={{ marginTop: 10 }}>
+            <div style={{ height: 5, borderRadius: 3, background: 'var(--surface-2)' }} />
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: 4 }}><FextopusEtiketi veriYok /></div>
+          </div>
+        )}
 
         {/* Date */}
         <div style={{ marginTop: 10, fontSize: yazi(10), color: 'var(--text-5)',

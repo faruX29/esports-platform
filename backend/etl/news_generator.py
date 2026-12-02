@@ -481,7 +481,16 @@ class FactSheetBuilder:
                 fav = a_name if pa > pb else b_name
                 lines.append(f"Fextopus favorisi: {fav} (tahmin {a_name} %{pa}, {b_name} %{pb})")
         else:
-            lines.append("Fextopus tahmini: henüz yok (dengeli beklenti)")
+            # predict.py S/A maçında geçmişi az takıma tahmin yazmaz (2 Ara): önceden
+            # 50/50 "başa baş" iki takımı eşit gösteriyordu, "dengeli beklenti" de öyle.
+            verisiz = {str(t) for t in (match.get("tahmin_verisiz_takimlar") or [])}
+            adlar = [ad for ad, tid in ((a_name, match.get("team_a_id")), (b_name, match.get("team_b_id")))
+                     if str(tid) in verisiz]
+            if adlar:
+                lines.append(f"Fextopus tahmini: yok, {' ve '.join(adlar)} için yeterli maç geçmişi yok "
+                             "(favori ya da güç farkı yazma)")
+            else:
+                lines.append("Fextopus tahmini: henüz yok (favori ya da güç farkı yazma)")
         return "\n".join(lines)
 
     @staticmethod
@@ -1105,7 +1114,7 @@ class NewsGenerator:
                     SELECT
                         m.id, m.scheduled_at,
                         m.team_a_id, m.team_b_id,
-                        m.prediction_team_a, m.prediction_team_b,
+                        m.prediction_team_a, m.prediction_team_b, m.tahmin_verisiz_takimlar,
                         t_a.id AS ta_id, t_a.name AS ta_name, t_a.logo_url AS ta_logo,
                         t_b.id AS tb_id, t_b.name AS tb_name, t_b.logo_url AS tb_logo,
                         tn.id AS tn_id, tn.name AS tn_name, tn.tier AS tn_tier,

@@ -37,7 +37,7 @@ import { buildNewsSlug, parseNewsRef } from '../utils/newsSlug'
 import { getEsportsName } from '../utils/esportsName'
 import { X as XIcon, MessageSquare, Swords, Trophy, UserRound, Flag, Check } from 'lucide-react'
 import { FEXT, yazi } from '../theme'
-import { isUncertainPrediction, fextopusSonucu } from '../utils/prediction'
+import { isUncertainPrediction, fextopusSonucu, tahminVeriYok, verisizTakimAdlari, VERI_YOK_METNI } from '../utils/prediction'
 import { Damga } from '../components/Animasyon'
 import { useAcilisGecisi } from '../hooks/useHareket'
 import { KullaniciHatasi, hataMetni } from '../utils/hataMetni'
@@ -218,6 +218,8 @@ function mapMatchRowToStory(row, match) {
     source: {
       predictionA: match.prediction_team_a,
       predictionB: match.prediction_team_b,
+      veriYok: tahminVeriYok(match),
+      verisizAdlar: verisizTakimAdlari(match),
       // Bitmiş maçta "Fextopus bildi / yanıldı" damgası için (önizlemede yok)
       fextopus: !isPreview && match.status === 'finished' ? fextopusSonucu(match) : null,
       upset: row.variant === 'upset',
@@ -280,6 +282,22 @@ function AIProbabilityBar({ story }) {
   const gecerli = Number.isFinite(predA) && Number.isFinite(predB) && predA + predB > 0
   // Ekrana girince %50/%50'den hedefe kayar (UX P2 A2); kanca erken dönüşten önce
   const [cubukRef, pctA] = useAcilisGecisi(gecerli ? (predA / (predA + predB)) * 100 : NaN)
+  if (!gecerli && story.source?.veriYok) {
+    // S/A maçında geçmişi az takım: Fextopus bilerek tahmin yazmadı (utils/prediction.js)
+    const adlar = story.source.verisizAdlar || []
+    return (
+      <section style={{ marginTop: 16, borderRadius: 16, border: '1px solid var(--line)', background: 'linear-gradient(145deg,var(--surface-2),var(--surface))', padding: 16 }}>
+        <div style={{ fontSize: yazi(11), color: 'var(--text-2)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
+          <FextopusIcon size={16} /> {VERI_YOK_METNI}
+        </div>
+        {adlar.length > 0 && (
+          <div style={{ marginTop: 6, fontSize: 13, color: 'var(--text-3)', lineHeight: 1.5 }}>
+            {adlar.join(' ve ')} için yeterli maç geçmişi yok; Fextopus bu maçta tahmin vermiyor.
+          </div>
+        )}
+      </section>
+    )
+  }
   if (!gecerli) return null
 
   const pctB = 100 - pctA
@@ -932,7 +950,7 @@ export default function NewsDetailPage() {
         const commonSelect = `
           id, scheduled_at, status, winner_id,
           team_a_id, team_b_id, team_a_score, team_b_score,
-          prediction_team_a, prediction_team_b,
+          prediction_team_a, prediction_team_b, tahmin_verisiz_takimlar,
           team_a:teams!matches_team_a_id_fkey(id,name,logo_url),
           team_b:teams!matches_team_b_id_fkey(id,name,logo_url),
           tournament:tournaments(id,name,tier,league_name,event_name,display_name,region),

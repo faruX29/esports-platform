@@ -62,6 +62,7 @@ satir AS (
                'tournament_id', s.tournament_id,
                'prediction_team_a', s.prediction_team_a, 'prediction_team_b', s.prediction_team_b,
                'prediction_confidence', s.prediction_confidence,
+               'tahmin_verisiz_takimlar', s.tahmin_verisiz_takimlar,
                'team_a', CASE WHEN ta.id IS NULL THEN NULL ELSE
                          jsonb_build_object('id', ta.id, 'name', ta.name, 'logo_url', ta.logo_url) END,
                'team_b', CASE WHEN tb.id IS NULL THEN NULL ELSE

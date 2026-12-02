@@ -24,7 +24,7 @@ import SeoHead                              from '../components/SeoHead'
 import GameLogo                             from '../components/GameLogo'
 import { getBOFormat }                      from '../utils/matchFormat'
 import { correctedScores }                  from '../utils/matchResult'
-import { isUncertainPrediction, fextopusSonucu } from '../utils/prediction'
+import { isUncertainPrediction, fextopusSonucu, tahminVeriYok, VERI_YOK_METNI } from '../utils/prediction'
 import { roundLabel }                       from '../utils/roundLabel'
 import { KartOrtusu, UST_KATMAN }           from '../components/KartLink'
 import TurkishBadge                         from '../components/TurkishBadge'
@@ -74,7 +74,7 @@ const MAC_SELECT = `
   team_a_id, team_b_id, winner_id,
   team_a_score, team_b_score,
   number_of_games, stream_url, game_id, round_info,
-  prediction_team_a, prediction_team_b, prediction_confidence,
+  prediction_team_a, prediction_team_b, prediction_confidence, tahmin_verisiz_takimlar,
   team_a:teams!matches_team_a_id_fkey(id, name, logo_url, acronym),
   team_b:teams!matches_team_b_id_fkey(id, name, logo_url, acronym),
   tournament:tournaments(id, name, tier, league_name, event_name, display_name, region),
@@ -721,6 +721,7 @@ function MacKarti({ match, gruplu, isTeamFollowed, onTakip }) {
   const tahminVar   = match.prediction_team_a != null && match.prediction_team_b != null
   const predUncertain = tahminVar && isUncertainPrediction(match.prediction_team_a, match.prediction_team_b, match.prediction_confidence)
   const sonuc       = bitti ? fextopusSonucu(match) : null
+  const veriYok     = tahminVeriYok(match)
   const bo          = getBOFormat(match.team_a_score, match.team_b_score, match.number_of_games)
   const tur         = roundLabel(match)
   // Canlı skor değişince kart 1 sn parlar (yalnız canlıyken; liste yenilemesi yeni kart açar, saymaz)
@@ -799,6 +800,18 @@ function MacKarti({ match, gruplu, isTeamFollowed, onTakip }) {
 
       {/* Fextopus: bitmemişte olasılık çubuğu, bitmişte "bildi / yanıldı" */}
       {tahminVar && !bitti && <KartOlasilikCubugu match={match} belirsiz={predUncertain} />}
+      {veriYok && !bitti && (
+        <div style={{ marginBottom: 10 }}>
+          <div style={{ height: 6, borderRadius: 3, background: 'var(--surface-2)' }} />
+          <div style={{ display: 'flex', justifyContent: 'center', marginTop: 4 }}><FextopusEtiketi veriYok /></div>
+        </div>
+      )}
+      {veriYok && bitti && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 10, padding: '6px 10px', borderRadius: 10, background: 'var(--surface-2)', fontSize: yazi(11), color: 'var(--text-3)' }}>
+          <Sparkles size={11} color="#818cf8" style={{ flexShrink: 0 }} />
+          {VERI_YOK_METNI}
+        </div>
+      )}
       {sonuc && (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10, padding: '6px 10px', borderRadius: 10, background: 'var(--surface-2)', fontSize: yazi(11) }}>
           <span style={{ color: 'var(--text-3)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 5 }}>

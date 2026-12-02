@@ -16,7 +16,7 @@ const MAC_ALANLARI = `
   id, status, scheduled_at, tournament_id,
   team_a_id, team_b_id, winner_id, team_a_score, team_b_score,
   number_of_games, stream_url,
-  prediction_team_a, prediction_team_b, prediction_confidence,
+  prediction_team_a, prediction_team_b, prediction_confidence, tahmin_verisiz_takimlar,
   team_a:teams!matches_team_a_id_fkey(id,name,logo_url),
   team_b:teams!matches_team_b_id_fkey(id,name,logo_url),
   tournament:tournaments(id,name,tier,league_name,event_name,display_name,region),

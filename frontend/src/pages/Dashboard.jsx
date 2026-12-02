@@ -28,7 +28,7 @@ import { tournamentDisplayName }            from '../utils/tournamentDisplay'
 import { getBOFormat }                       from '../utils/matchFormat'
 import { FEXT, statusStyle, SAATI_GECTI_ESIGI_MS, yazi, oyunMetni } from '../theme'
 import { correctedScores }                   from '../utils/matchResult'
-import { isUncertainPrediction }             from '../utils/prediction'
+import { isUncertainPrediction, tahminVeriYok } from '../utils/prediction'
 import { KartLink, KartOrtusu, UST_KATMAN }  from '../components/KartLink'
 import PredictionAccuracyBadge              from '../components/PredictionAccuracyBadge'
 import { CountUp, FlipNumber }              from '../components/AnimatedNumber'
@@ -912,7 +912,7 @@ const QuickAccessBar = memo(function QuickAccessBar({ entries, loading }) {
   )
 })
 
-function WinBar({ predA, predB, confidence }) {
+function WinBar({ predA, predB, confidence, veriYok = false }) {
   // Kart göründüğünde bar 0'dan hedefe doğru dolar — günlük radar videolarındaki
   // dolum efektinin sitedeki karşılığı. Sonraki (canlı) güncellemeler yine aynı
   // transition üzerinden akar; animasyon donmuş bir değere kilitlemez.
@@ -922,6 +922,17 @@ function WinBar({ predA, predB, confidence }) {
     return () => window.cancelAnimationFrame(id)
   }, [])
 
+  if (veriYok) {
+    // Fextopus bilerek tahmin yazmadı (S/A'da geçmişi az takım): boş çubuk + etiket
+    return (
+      <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid var(--line)' }}>
+        <div style={{ height: 3, borderRadius: 2, background: 'var(--line)', marginBottom: 3 }} />
+        <div style={{ display: 'flex', justifyContent: 'center' }}>
+          <FextopusEtiketi veriYok boyut={9} />
+        </div>
+      </div>
+    )
+  }
   if (predA == null || predB == null) return null
   const total = (predA + predB) || 1
   const pctA  = Math.round((predA / total) * 100)
@@ -1163,6 +1174,7 @@ const LiveMatchCard = memo(function LiveMatchCard({ match: m, favs, onToggleFav,
           predA={m.prediction_team_a}
           predB={m.prediction_team_b}
           confidence={m.prediction_confidence}
+          veriYok={tahminVeriYok(m)}
         />
       )}
 
@@ -1817,7 +1829,7 @@ export default function Dashboard() {
           id, status, scheduled_at,
           team_a_id, team_b_id, winner_id,
           team_a_score, team_b_score,
-          prediction_team_a, prediction_team_b, prediction_confidence,
+          prediction_team_a, prediction_team_b, prediction_confidence, tahmin_verisiz_takimlar,
           team_a:teams!matches_team_a_id_fkey(id,name,logo_url),
           team_b:teams!matches_team_b_id_fkey(id,name,logo_url),
           tournament:tournaments(id,name,tier,league_name,event_name,display_name,region),

@@ -26,6 +26,28 @@ export function isUncertainPrediction(predA, predB, confidence) {
   return conf < PREDICTION_UNCERTAIN_MARGIN
 }
 
+// Fextopus bilerek tahmin yazmadı: S/A maçında taraflardan birinin <10 maçı var (büyük
+// etkinlikte geçici adla açılan yeni takım kimliği; backend/etl/predict.py). Tahmin
+// alanları NULL, geçmişi az takımlar tahmin_verisiz_takimlar'da. 50/50 "başa baş"
+// gösterilmez: iki takım eşit gibi okunuyordu, yeni takım zayıf da olabilir.
+export const VERI_YOK_METNI = 'Fextopus: yeterli veri yok'
+
+export function tahminVeriYok(match) {
+  if (!match || match.prediction_team_a != null) return false
+  const t = match.tahmin_verisiz_takimlar
+  return Array.isArray(t) && t.length > 0
+}
+
+/** Geçmişi az takımların adları ("PVISION" ya da "GOSH ve THE ONE" için dizi). */
+export function verisizTakimAdlari(match) {
+  if (!tahminVeriYok(match)) return []
+  const ids = match.tahmin_verisiz_takimlar.map(Number)
+  return [
+    [match.team_a_id ?? match.team_a?.id, match.team_a?.name],
+    [match.team_b_id ?? match.team_b?.id, match.team_b?.name],
+  ].filter(([tid, ad]) => ad && ids.includes(Number(tid))).map(([, ad]) => ad)
+}
+
 /** Bitmiş maçta Fextopus'un favorisi kazandı mı? (isabet tanımıyla aynı: 50/50 sayılmaz) */
 export function fextopusSonucu(match) {
   const a = Number(match.prediction_team_a), b = Number(match.prediction_team_b)

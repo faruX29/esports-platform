@@ -8,7 +8,7 @@ import { useUser }                          from '../context/UserContext'
 import InitialsImage                        from '../components/InitialsImage'
 import { getBOFormat }                       from '../utils/matchFormat'
 import { deriveWinnerTeamId, matchOutcome, correctedScores } from '../utils/matchResult'
-import { isUncertainPrediction } from '../utils/prediction'
+import { isUncertainPrediction, tahminVeriYok, VERI_YOK_METNI } from '../utils/prediction'
 import { KartOrtusu, UST_KATMAN } from '../components/KartLink'
 import TurkishBadge from '../components/TurkishBadge'
 import TrBadge from '../components/TrBadge'
@@ -463,6 +463,12 @@ function MatchCard({ match, teamId }) {
       </div>
 
       {/* Fextopus olasılık çubuğu */}
+      {tahminVeriYok(match) && (
+        <div style={{ marginBottom: 8 }}>
+          <div style={{ height: 4, borderRadius: 2, background: 'var(--surface)' }} />
+          <div style={{ fontSize: yazi(10), marginTop: 3, color: 'var(--text-4)', textAlign: 'center', fontWeight: 700 }}>{VERI_YOK_METNI}</div>
+        </div>
+      )}
       {hasPred && (
         <div style={{ marginBottom: 8 }}>
           {isUncertainPrediction(myPred, oppPred, match.prediction_confidence) ? (
@@ -544,7 +550,7 @@ export default function TeamPage() {
           id, status, scheduled_at,
           team_a_id, team_b_id, winner_id,
           team_a_score, team_b_score, number_of_games, stream_url,
-          prediction_team_a, prediction_team_b, prediction_confidence,
+          prediction_team_a, prediction_team_b, prediction_confidence, tahmin_verisiz_takimlar,
           team_a:teams!matches_team_a_id_fkey(id, name, logo_url),
           team_b:teams!matches_team_b_id_fkey(id, name, logo_url),
           tournament:tournaments(id, name, league_name, event_name, display_name, region),

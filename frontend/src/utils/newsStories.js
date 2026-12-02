@@ -1,7 +1,7 @@
 import { cleanDisplayName } from './nameCleaner'
 import { normalizeGameId } from './gameUtils'
 import { tournamentDisplayName } from './tournamentDisplay'
-import { isUncertainPrediction } from './prediction'
+import { isUncertainPrediction, tahminVeriYok, verisizTakimAdlari } from './prediction'
 
 export { normalizeGameId }
 
@@ -92,7 +92,13 @@ export function buildUpcomingStory(match, isTurkishTeam) {
   // "veto düzeni", "MVP yarışı", "playoff bileti" gibi veriye dayanmayan cümleler vardı.
   const favP = predA != null && predB != null ? Math.round(Math.max(predA, predB) * 100) : null
   let summary = `${aName} ile ${bName}, ${tournamentName} sahnesinde ${hoursAway} saat sonra karşılaşıyor.`
-  if (favorite && favP != null) {
+  const veriYok = tahminVeriYok(match)
+  const verisizAdlar = verisizTakimAdlari(match)
+  if (veriYok) {
+    summary += verisizAdlar.length
+      ? ` Fextopus bu maçta tahmin vermiyor: ${verisizAdlar.join(' ve ')} için yeterli maç geçmişi yok.`
+      : ' Fextopus bu maçta tahmin vermiyor: yeterli veri yok.'
+  } else if (favorite && favP != null) {
     summary += isUncertainPrediction(predA, predB)
       ? ' Fextopus iki takımı başa baş görüyor.'
       : ` Fextopus ${favorite} tarafına %${favP} kazanma olasılığı veriyor.`
@@ -114,6 +120,8 @@ export function buildUpcomingStory(match, isTurkishTeam) {
     source: {
       predictionA: predA,
       predictionB: predB,
+      veriYok,
+      verisizAdlar,
       predictionEdge,
       favorite,
       startInHours: hoursAway,

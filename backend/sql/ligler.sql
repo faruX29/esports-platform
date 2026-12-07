@@ -120,6 +120,17 @@ ON CONFLICT (slug) DO UPDATE SET
     etkinlik_desen = EXCLUDED.etkinlik_desen, haric_desen = EXCLUDED.haric_desen, sira = EXCLUDED.sira,
     turk = EXCLUDED.turk;
 
+-- 7 Aralık 2026: BLAST Bounty ve BLAST Rivals (Major sonrası ilk S/A etkinlikler; hiçbir
+-- lige bağlı değildi). Bounty'nin ilk sezonu "BLAST Premier: Bounty season 1 2025" adıyla
+-- geldi → ad_desen; kapalı eleme haric_desen ile dışarıda.
+INSERT INTO public.ligler (slug, ad, oyun, league_name, ad_desen, etkinlik_desen, haric_desen, sira, turk) VALUES
+    ('blast-bounty', 'BLAST Bounty', 'csgo', NULL,           '^blast (premier )?bounty', NULL, 'qualifier', 37, false),
+    ('blast-rivals', 'BLAST Rivals', 'csgo', 'BLAST Rivals', NULL,                       NULL, 'qualifier', 38, false)
+ON CONFLICT (slug) DO UPDATE SET
+    ad = EXCLUDED.ad, oyun = EXCLUDED.oyun, league_name = EXCLUDED.league_name, ad_desen = EXCLUDED.ad_desen,
+    etkinlik_desen = EXCLUDED.etkinlik_desen, haric_desen = EXCLUDED.haric_desen, sira = EXCLUDED.sira,
+    turk = EXCLUDED.turk;
+
 -- 3) Eşleme kuralı (tek yer) ----------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.lig_eslesir(l public.ligler, p_oyun text, p_lig text, p_etkinlik text)
 RETURNS boolean

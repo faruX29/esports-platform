@@ -1249,6 +1249,18 @@ export default async function middleware(req) {
   // ?__og=1 → tarayıcıda elle doğrulama için OG HTML'i zorla (bot olmasan da)
   const force = url.searchParams.get('__og') === '1'
 
+  // Sonda '/' olan adres (`/team/1/`) → '/'suz hâline 301 (bot ve insan). Eskiden 200 +
+  // KENDİNE canonical dönüyordu: her sayfanın ikinci kopyası, GSC "kullanıcı tarafından
+  // seçilen standart sayfa olmadan kopya" / "Google farklı standart seçti" (7 Ara 2026).
+  // Asıl iş vercel.json `trailingSlash: false`; bu, o kural devreye girmezse diye yedek.
+  if (url.pathname.length > 1 && url.pathname.endsWith('/')) {
+    const temiz = url.pathname.replace(/\/+$/, '') || '/'
+    return new Response(null, {
+      status: 301,
+      headers: { location: SITE_ORIGIN + temiz + url.search, 'cache-control': 'public, max-age=86400' },
+    })
+  }
+
   // Eski haber linki `/news/<haber uuid>` (24 Eki öncesi bot HTML'i) → slug'lı adrese 301.
   // Bot ve insan için: SPA uuid'i çözemiyor. Haber yoksa bota 404 (aşağıda), insana SPA.
   const eskiHaber = url.pathname.match(/^\/news\/([^/]+)\/?$/)

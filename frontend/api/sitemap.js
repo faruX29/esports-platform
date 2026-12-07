@@ -140,7 +140,7 @@ async function buildChild(type, base) {
     const pages = [
       ['/', 'daily', '1.0'], ['/matches', 'daily', '0.9'], ['/news', 'daily', '0.9'],
       ['/news/archive', 'daily', '0.8'], ['/tournaments', 'daily', '0.8'],
-      ['/rankings', 'weekly', '0.8'], ['/scout', 'monthly', '0.6'],
+      ['/rankings', 'weekly', '0.8'],
       // Türk takımları merkez sayfası (Faz 3): her Türk maçı/haberiyle değişir
       ['/turk-takimlari', 'daily', '0.9'],
       // /stats — Fextopus isabet matrisi. Sitemap'te eksikti (sayfa 5 Eyl'de

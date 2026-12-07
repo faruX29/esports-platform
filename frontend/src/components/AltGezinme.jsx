@@ -5,7 +5,7 @@ import { FEXT, yazi } from '../theme'
 
 /**
  * Telefonda alt gezinme çubuğu (skor uygulamalarında standart; Android uygulamasında da).
- * Beş ana yer; Sıralama, Scout, ayarlar hamburger menüde kalır. Modallar (z-index 1000+)
+ * Beş ana yer; Sıralama, ayarlar hamburger menüde kalır. Modallar (z-index 1000+)
  * üstte açılır. Sayfa sonu çubuğun altında kalmasın diye AppShell `ALT_GEZINME_PAY` kadar
  * boşluk bırakır.
  */

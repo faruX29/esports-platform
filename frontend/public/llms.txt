@@ -11,7 +11,6 @@
 - [Turnuvalar](https://fextesports.com/tournaments): fikstür, puan durumu, eleme ağacı (bracket)
 - [Sıralamalar](https://fextesports.com/rankings): takım güç sıralamaları ve oyuncu istatistikleri
 - [Haberler](https://fextesports.com/news): otomatik üretilen Türkçe maç/turnuva/transfer haberleri ve topluluk forumu
-- [Scout Engine](https://fextesports.com/scout): B2B espor scouting ve oyuncu analiz raporları
 
 ## Site Haritaları
 

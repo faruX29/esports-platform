@@ -14,7 +14,7 @@ import { isTurkishTeam, useTurkTakimlar }       from '../constants'
 import { useUser }                          from '../context/UserContext'
 import { useAuth }                          from '../context/AuthContext'
 import BRANDING                             from '../branding.config'
-import { Radio, Flag, CalendarDays, Sparkles, Zap, SlidersHorizontal, Clock, CircleCheck, Shield, Trophy, FlaskConical, Newspaper, Star, TriangleAlert, Play, ChevronRight } from 'lucide-react'
+import { Radio, Flag, CalendarDays, Sparkles, Zap, SlidersHorizontal, Clock, CircleCheck, Shield, Trophy, BarChart3, Newspaper, Star, TriangleAlert, Play, ChevronRight } from 'lucide-react'
 import { buildNewsSlug }                   from '../utils/newsSlug'
 import { calculatePredictionAccuracy } from '../utils/accuracyTracker'
 import { memo }                             from 'react'
@@ -3014,7 +3014,7 @@ export default function Dashboard() {
           { to: '/tournaments', Icon: Trophy, label: 'Turnuvalar', sub: 'Aktif ve Geçmiş',  color: '#FFB800' },
           { to: '/turk-takimlari', Icon: Flag, label: 'Türk Takımları', sub: 'Maçlar ve kadrolar', color: '#E30A17' },
           { to: '/stats',    Icon: FextopusIcon, label: 'Fextopus', sub: 'Tahmin isabet sicili', color: '#8B5CF6' },
-          { to: '/scout',    Icon: FlaskConical, label: 'Scout', sub: 'Oyuncu karşılaştırma', color: '#C25CD0' },
+          { to: '/rankings', Icon: BarChart3, label: 'Sıralama', sub: 'Takım güç sıralaması', color: '#C25CD0' },
           { to: '/news',     Icon: Newspaper, label: 'Haberler',    sub: 'Son gelişmeler',     color: '#4CAF50' },
         ].map(l => (
           <Link key={l.to} to={l.to} style={{ textDecoration: 'none' }}>

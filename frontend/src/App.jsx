@@ -34,7 +34,7 @@ import { normalizeGameId } from './utils/gameUtils'
 import { takimAra } from './utils/takimAra'
 import YukleniyorFextopus from './components/YukleniyorFextopus'
 import MacBasladiKarti from './components/MacBasladiKarti'
-import { Home, CalendarDays, Trophy, BarChart3, Newspaper, Radar, Flag, Search, X as XIcon, Shield, User, ArrowRight, CornerDownLeft } from 'lucide-react'
+import { Home, CalendarDays, Trophy, BarChart3, Newspaper, Flag, Search, X as XIcon, Shield, User, ArrowRight, CornerDownLeft } from 'lucide-react'
 
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Matches = lazy(() => import('./pages/Matches'))
@@ -77,7 +77,7 @@ const NAV_LINKS = [
   // takım kadrosu + maç üzerinden erişilir kalır. İstatistik kapsamı büyüyünce geri açılır.
   { to: '/news',     label: 'Haberler',  end: false, icon: Newspaper },
   { to: '/turk-takimlari', label: 'Türk Takımları', end: false, icon: Flag },
-  { to: '/scout',    label: 'Scout',     end: false, icon: Radar },
+  // Scout menüden kalktı (7 Ara): veri 21 Eylül'den donuk, sayfa boşalıyor; adres açık kalır.
 ]
 
 /* Klavye kısayol simgesi platforma göre (Mac ⌘ / diğer Ctrl) */

@@ -83,7 +83,7 @@ export default function Footer() {
             </Col>
             <Col title="İçerik">
               <FLink to="/news">Haberler</FLink>
-              <FLink to="/scout">Scout</FLink>
+              <FLink to="/turk-takimlari">Türk Takımları</FLink>
             </Col>
             <Col title="Hesap">
               <FLink to="/login">Giriş Yap</FLink>

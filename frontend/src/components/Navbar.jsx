@@ -14,6 +14,7 @@ import { FEXT } from '../theme'
 // Ölçülmeden eşik altına inilince lucide ikonları flex içinde eziliyordu.
 // Öğe eklersen üç eşiği de yeniden ölç: satırdaki linklerin genişlik toplamı
 // + sağ blok, `NavPill` satırının genişliğini geçmemeli.
+// 7 Ara: Scout çıktı (7 öğe); eşikler 8 öğeye göre kaldı → güvenli taraf, hamburger biraz erken.
 const NAV_HAMBURGER_PX = 1240
 const NAV_IKONLU_PX = 1440
 

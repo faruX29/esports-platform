@@ -3,9 +3,9 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-// Hata kaydındaki sürüm (utils/hataBildir.js): Vercel build'inde commit'in kısa hash'i.
+// Hata kaydındaki sürüm (utils/hataBildir.js): Cloudflare Pages build'inde commit'in kısa hash'i.
 // loadEnv config dosyasından sonra koştuğu için process.env'deki VITE_ değişkeni istemciye geçer.
-process.env.VITE_SURUM ||= (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7)
+process.env.VITE_SURUM ||= (process.env.CF_PAGES_COMMIT_SHA || '').slice(0, 7)
 
 // https://vite.dev/config/
 // Kütüphaneler ayrı parçada: her deploy'da yalnız uygulama kodunun hash'i değişir,
@@ -20,7 +20,7 @@ const VENDOR_PARCALARI = [
 // açılır ama giriş/takip sessizce bozulur (auth captcha sunucuda zorunlu) → build durur.
 const UYGULAMA_ZORUNLU_ENV = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_TURNSTILE_SITE_KEY']
 
-// Uygulamada index.html'den web'e özel iki parça çıkar; web'in index.html'i (ve vercel.json
+// Uygulamada index.html'den web'e özel iki parça çıkar; web'in index.html'i (ve public/_headers
 // CSP hash'leri) değişmez:
 //  - viewport-fit=cover: Android'de web görünümü kenardan kenara açılır, sitede safe-area
 //    boşluğu olmadığından içerik durum çubuğunun altına girer. Çıkınca Capacitor görünümü

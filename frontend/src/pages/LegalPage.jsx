@@ -25,7 +25,7 @@ const OPERATOR = 'feXt Platform Yönetimi (fextesports.com)'
 const OAUTH_NAMES = [GOOGLE_ENABLED && 'Google', DISCORD_ENABLED && 'Discord'].filter(Boolean)
 const OAUTH_LABEL = OAUTH_NAMES.join(' veya ')
 const CONTACT_EMAIL = 'iletisim@fextesports.com'
-const UPDATED = '27 Ekim 2026'
+const UPDATED = '9 Aralık 2026'
 
 const DOCS = {
   privacy: {
@@ -135,8 +135,7 @@ function PrivacyBody() {
       <P>Verilerin yalnızca hizmeti çalıştırmak için gerekli sağlayıcılarla paylaşılır:</P>
       <UL>
         <LI><B>Supabase</B> — kimlik doğrulama ve veritabanı</LI>
-        <LI><B>Vercel</B> — site barındırma ve anonim ziyaret istatistikleri</LI>
-        <LI><B>Cloudflare</B> — alan adı yönetimi ve bot koruması</LI>
+        <LI><B>Cloudflare</B> — site barındırma, alan adı yönetimi ve bot koruması</LI>
         <LI><B>Resend / Amazon SES</B> — doğrulama ve şifre sıfırlama e-postaları</LI>
         {GOOGLE_ENABLED && <LI><B>Google</B> — yalnızca "Google ile giriş"i tercih edersen</LI>}
         {DISCORD_ENABLED && <LI><B>Discord Inc.</B> — yalnızca "Discord ile giriş"i tercih edersen</LI>}
@@ -335,7 +334,7 @@ function KvkkBody() {
       <H2>6. Aktarım ve yurt dışına aktarım</H2>
       <P>
         Verilerin; barındırma, kimlik doğrulama, e-posta iletimi ve bot koruması hizmeti aldığımız
-        tedarikçilere (Supabase, Vercel, Cloudflare, Resend/Amazon SES{OAUTH_NAMES.length > 0 ? ', ' + OAUTH_LABEL.replace(' veya ', ', ') : ''}) hizmetin
+        tedarikçilere (Supabase, Cloudflare, Resend/Amazon SES{OAUTH_NAMES.length > 0 ? ', ' + OAUTH_LABEL.replace(' veya ', ', ') : ''}) hizmetin
         gerektirdiği ölçüde aktarılır. Bu tedarikçilerin sunucuları <B>yurt dışında</B>
         bulunduğundan, aktarım KVKK m.9 kapsamında açık rızana dayanılarak gerçekleştirilir.
         Ayrıca yasal talep hâlinde yetkili kamu kurum ve kuruluşlarıyla paylaşım yapılabilir.

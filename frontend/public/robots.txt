@@ -1,6 +1,6 @@
 # Bize ziyaretci getirmeyen botlar: SEO araclari + yapay zeka egitim taraycilari.
-# Liste middleware.js DEGERSIZ_BOT_RE ile ayni tutulur. Her istekleri Vercel
-# CDN Requests kotasindan (ayda 1M) yer; kota dolarsa proje duraklatilir.
+# Liste lib/botHtml.js DEGERSIZ_BOT_RE ile ayni tutulur. Kurala uyan bot hic
+# istek atmasin (Functions kotasi + gereksiz trafik).
 # Googlebot, Bingbot, sosyal onizleme botlari, OAI-SearchBot, PerplexityBot kapsam disi.
 User-agent: AhrefsBot
 User-agent: SemrushBot

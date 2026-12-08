@@ -1,11 +1,13 @@
 /**
- * Dinamik SEO sitemap (Vercel Edge) — Gemini #15.
+ * SEO sitemap üreticisi — Gemini #15. 9 Ara 2026'dan beri DERLEMEDE statik dosyaya yazılır
+ * (`scripts/sitemap-uret.mjs`, ücretsiz Functions'ın 10 ms CPU sınırına sığmıyor); öncesinde
+ * Vercel Edge'de istek anında üretiliyordu. Aşağıdaki ilk paragraf o döneme ait.
  *
  * Statik dosya üretip commit'lemek + .gitignore ile boğuşmak yerine: istek anında
  * Supabase'den güncel slug'ları çekip doğru domainle XML basar. Agresif edge cache
  * (s-maxage=1 gün) → ağır üretim günde ~1 kez çalışır.
  *
- * Route eşlemesi (vercel.json rewrites):
+ * Dosyalar (tür = `sitemap()`'in 3. argümanı):
  *   /sitemap.xml           → index (alt-sitemap'leri listeler)
  *   /sitemap-static.xml    → ?type=static
  *   /sitemap-news.xml      → ?type=news
@@ -13,12 +15,12 @@
  *   /sitemap-tournaments.xml, /sitemap-teams.xml, /sitemap-players.xml
  *   /sitemap-ligler.xml    → ?type=ligler   (kalıcı /lig/<slug> sayfaları)
  *
- * Domain: SITE_URL env (kanonik) → yoksa request origin (vercel.app'te test için).
+ * Domain: SITE_URL env (kanonik) → yoksa request origin (pages.dev'de test için).
  */
-export const config = { runtime: 'edge' }
-
-const SB = process.env.VITE_SUPABASE_URL
-const KEY = process.env.VITE_SUPABASE_ANON_KEY
+// İstek başına handler'dan gelir (Cloudflare'de process.env yok).
+let SB = ''
+let KEY = ''
+let SITE = ''
 
 const CHILDREN = ['static', 'ligler', 'news', 'matches', 'tournaments', 'teams', 'players']
 // 'players' 2026-08-25'te ÇIKARILMIŞTI (5.882 ince sayfa crawl bütçesini yiyordu),
@@ -64,8 +66,7 @@ function xmlEsc(s) {
 }
 
 function baseUrl(req) {
-  const site = process.env.SITE_URL
-  return (site || new URL(req.url).origin).replace(/\/+$/, '')
+  return (SITE || new URL(req.url).origin).replace(/\/+$/, '')
 }
 
 // Sitemap kapsamı — GSC teşhisi (2026-08-25): 27.960 URL'in %91'i "keşfedildi ama
@@ -254,9 +255,12 @@ function buildIndex(base) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</sitemapindex>\n`
 }
 
-export default async function handler(req) {
+// type: null = index, yoksa CHILDREN'dan biri ('/sitemap-news.xml' → 'news').
+export default async function sitemap(req, env, type) {
+  SB = env?.VITE_SUPABASE_URL || ''
+  KEY = env?.VITE_SUPABASE_ANON_KEY || ''
+  SITE = env?.SITE_URL || ''
   const base = baseUrl(req)
-  const type = new URL(req.url).searchParams.get('type')
 
   let xml
   if (!type) {

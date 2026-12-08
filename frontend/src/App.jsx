@@ -7,7 +7,6 @@ import { useState, useRef, useEffect, useCallback, lazy, Suspense } from 'react'
 import toast, { Toaster } from 'react-hot-toast'
 import { UserProvider, useUser } from './context/UserContext'
 import { AuthProvider } from './context/AuthContext'
-import { Analytics } from '@vercel/analytics/react'
 import { UYGULAMA } from './utils/platform'
 import { useAuth } from './context/AuthContext'
 import {
@@ -853,7 +852,6 @@ export default function App() {
         <UserProvider>
           <GameProvider>
             <AppShell />
-            {!UYGULAMA && <Analytics />}
           </GameProvider>
         </UserProvider>
       </AuthProvider>

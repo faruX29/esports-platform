@@ -4,8 +4,8 @@ import { Search, CalendarDays, Trophy, Newspaper, Flag } from 'lucide-react'
 import { FEXT } from '../theme'
 import Mascot from '../components/Mascot'
 
-// Tanımsız yol (ör. /bu-sayfa-yok). Bu yollar middleware matcher'ı dışında →
-// vercel.json rewrite'ı index.html'i 200 ile verir; statü kodu değiştirilemez,
+// Tanımsız yol (ör. /bu-sayfa-yok). Bu yollar _routes.json dışında →
+// Cloudflare Pages SPA yedeği index.html'i 200 ile verir; statü kodu değiştirilemez,
 // o yüzden Google'a noindex ile "dizine alma" denir (soft 404 kapatma, Denetim Faz 5).
 // Çıkmaz sokak olmasın: arama kutusu + en çok gidilen sayfalar.
 const ONERILER = [

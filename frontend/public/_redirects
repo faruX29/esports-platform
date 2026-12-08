@@ -1,0 +1,4 @@
+# Eski Vercel fonksiyon adresleri (9 Ara 2026). Paylaşım kartı üreticisi taşınmadı:
+# sosyal ağların önbelleğindeki eski /api/og?... linkleri statik karta düşer.
+/api/og  /og-default.jpg  302
+/api/sitemap  /sitemap.xml  301

@@ -34,3 +34,6 @@ tmpclaude-*-cwd
 *.keystore
 keystore.properties
 frontend/android/app/google-services.json
+
+# Cloudflare wrangler yerel çalışma klasörü
+frontend/.wrangler/

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "include": [
+    "/",
+    "/matches",
+    "/rankings",
+    "/tournaments",
+    "/stats",
+    "/players",
+    "/scout",
+    "/turk-takimlari",
+    "/gizlilik",
+    "/kullanim-kosullari",
+    "/kvkk",
+    "/news",
+    "/news/*",
+    "/match/*",
+    "/team/*",
+    "/player/*",
+    "/tournament/*",
+    "/lig/*"
+  ],
+  "exclude": []
+}

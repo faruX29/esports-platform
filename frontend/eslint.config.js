@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', 'android', 'ios']),
+  globalIgnores(['dist', 'android', 'ios', '.wrangler']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
@@ -45,8 +45,8 @@ export default defineConfig([
     },
   },
   {
-    // Vercel Edge/serverless fonksiyonları ve Vite yapılandırması Node/Edge ortamında çalışır → process, vb.
-    files: ['api/**/*.js', 'middleware.js', 'vite.config.js'],
+    // Cloudflare Pages Functions (functions/, lib/) ve Vite yapılandırması sunucu tarafında çalışır.
+    files: ['functions/**/*.js', 'lib/**/*.js', 'scripts/**/*.mjs', 'vite.config.js'],
     languageOptions: {
       globals: { ...globals.node },
     },

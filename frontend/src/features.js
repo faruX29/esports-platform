@@ -13,7 +13,7 @@ export const DISCORD_ENABLED = false
 export const GOOGLE_ENABLED = true
 
 // TURNSTILE — Cloudflare bot koruması (SMTP kotasını bot kayıt/reset saldırısından korur).
-// Site key PUBLIC'tir, Vercel env `VITE_TURNSTILE_SITE_KEY`'den okunur. Secret key
+// Site key PUBLIC'tir, build env `VITE_TURNSTILE_SITE_KEY`'den okunur. Secret key
 // Supabase paneline girilir (Auth → Attack Protection → CAPTCHA).
 //
 // Davranış:

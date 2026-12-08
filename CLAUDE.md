@@ -14,7 +14,7 @@ Veri PandaScore'dan gelir; Python ETL Supabase Postgres'e yazar, React SPA okur.
 - **Frontend:** React 19, Vite 7, React Router 7, JavaScript (TypeScript YOK), lucide-react
 - **Backend:** Python 3.13 (CI), psycopg 3, requests, google-genai (haber metni)
 - **Veritabanı:** Supabase (Postgres 17, Auth, Storage, Vault, pg_cron, pg_net)
-- **Barındırma:** Vercel (`frontend/` kökü; `main`'e push → otomatik deploy)
+- **Barındırma:** Cloudflare Pages, ücretsiz plan (`frontend/` kökü, çıktı `dist`; `main`'e push → otomatik deploy). 9 Ara 2026'ya kadar Vercel'di (Hobby CDN kotası kazıyıcıyla doldu, hesap durduruldu)
 - **Mobil:** Capacitor 8 (Android; `frontend/android/`), aynı Vite build'ini sarar. Push FCM ile (Firebase `fext-502812`)
 - **Zamanlanmış işler:** GitHub Actions + Postgres içinde pg_cron
 - **Sosyal video:** Pillow + imageio-ffmpeg
@@ -28,8 +28,9 @@ Veri PandaScore'dan gelir; Python ETL Supabase Postgres'e yazar, React SPA okur.
 - `backend/isletim/`: günlük sağlık raporu (`saglik.py`) ve haftalık yedeğin Python tarafı (`yedek.py`)
 - `frontend/src/pages/`: sayfalar · `components/` · `hooks/` · `utils/`
 - `frontend/src/theme.js`: renk token'ları (tek kaynak) · `features.js`: özellik bayrakları
-- `frontend/middleware.js`: Edge middleware; botlara prerender HTML basar (SEO)
-- `frontend/api/`: Vercel fonksiyonları (`og.js` paylaşım görseli, `sitemap.js`)
+- `frontend/functions/_middleware.js`: Pages Functions girişi; `lib/botHtml.js` botlara prerender HTML basar (SEO), insana statik SPA
+- `frontend/public/_routes.json` (Functions'ın koştuğu yollar), `_headers` (güvenlik başlıkları + CSP), `_redirects`
+- `frontend/scripts/sitemap-uret.mjs`: site haritalarını derlemede `lib/sitemap.js` ile statik üretir (`npm run build`'in parçası)
 - `social/`: sosyal medya video üreticileri; çıktı `social/cikti/` (gitignore)
 - `.github/workflows/`: zamanlanmış ETL, içerik üretimi, günlük radar videosu
 - `frontend/android/`: Capacitor Android projesi (`capacitor.config.json`). Uygulamaya özel kod:
@@ -71,10 +72,10 @@ python kadro.py --takim <id> [--gun 30]                   # Türk takımı kadro
 - **Saati önemli GitHub işi:** günlük `schedule` de 2,5-8 sa gecikiyor; pg_cron → `workflow_dispatch` ile başlat (`backend/sql/sosyal_tetik.sql`, Vault `github_dispatch_token`), schedule'ı yedek bırak ve son 12 saatte dispatch varsa atlat (`social-radar.yml` `kontrol` işi). Saatlik `sync-matches` da böyle (`mac_senkron_tetik.sql`, :05; yedek 50 dk kuralı): GitHub onu günde 2-3 koşuya, bir kez 22 saat boşluğa düşürdü.
 - **Biten maç bir daha sorulmaz:** saatlik senkron yalnız yaklaşan maçı çeker; TBD'yken atılıp koşu arasında biten maç ve PandaScore'un sonradan düzelttiği takım ancak `--turnuva-tazele` ile gelir (süren/son 3 günde biten S/A/B turnuvası, turnuva başına 1 istek). Puan tablosunda çift takım ya da eksik maç görürsen önce `/tournaments/{id}/matches` ile karşılaştır.
 - **PandaScore:** saatte 1000 istek (`X-Rate-Limit-Remaining` başlığı).
-- **Vercel ücretsiz CPU kotası** dar; middleware her istekte koşar, `api/og` pahalıdır.
-- **Vercel CDN Requests** (Hobby: ayda 1M) bot dahil her isteği sayar; kotayı yiyen botu Firewall → Top User Agents'ta bul, custom rule'u UA **Contains** ile kur ("Matches expression" eşleşmedi) ve bot UA'lı curl'de 403 gör. Tarayıcı kılığındaki kazıyıcıda (gerçek Chrome UA'sı, proxy ağı, IP başına az istek) UA ve IP yetmez: Firewall → Traffic → Top JA4 Digests'te tek parmak izi baskınsa kuralı **JA4 Digest Equals + UA Contains** (AND) ile kur; curl'ün JA4'ü farklı olduğundan 403 testi işe yaramaz, kuralın Denied sayacına bak. Kural eklendikten sonra sayfanın altındaki **Review Changes → Publish** basılmadan yayına girmez. Değersiz bot listesi `middleware.js` `DEGERSIZ_BOT_RE` ile `public/robots.txt`'te eş tutulur.
+- **Cloudflare Pages ücretsiz:** statik istek sınırsız ve kotasız; Functions (yalnız `_routes.json` include yolları) günde 100 bin istek (00:00 UTC sıfırlanır) ve istek başına **10 ms CPU** (Supabase'i beklemek sayılmaz). Bot HTML'i ~1-2 ms; site haritaları 10-15 ms ölçüldü → derlemede statik. Projede "Fail open" açık: kota biterse statik kabuk döner. Dinamik paylaşım kartı (`@vercel/og`, ~1,7 sn CPU) taşınmadı, herkes `og-default.jpg` alır. Yeni bot sayfa türü = `_routes.json`'a yol (≤100 kural).
+- **Kazıyıcı/bot:** statik dosya kotasız olduğundan kazıyıcı yalnız Functions kotasını (bot HTML yolları) yer. Gerekirse Cloudflare panelinde Security → WAF custom rule (ücretsiz 5) ya da Bot Fight Mode; Vercel dönemindeki JA4 kuralı ücretsiz planda yok. Değersiz bot listesi `lib/botHtml.js` `DEGERSIZ_BOT_RE` ile `public/robots.txt`'te eş tutulur.
 - **Gözler:** `saglik.yml` her sabah kontrol eder (eşik aşılırsa "SORUN" e-postası, yoksa yalnız Pazartesi); bot HTML'i de örnek sayfalarla (`bot_html`: boş bölüm, SPA'ya düşme, 404/301) — yeni bot sayfa türü eklersen oraya örnek ekle. Tarayıcı hataları ve CSP ihlalleri `client_errors`'a yazılır (`utils/hataBildir.js`, yalnız üretim build'i, oturum başına 5). Eşikler `isletim/saglik.py` başında. Ağdaki 4xx/5xx (Supabase 500, 406) oraya **düşmez**; Lighthouse JSON'unda `network-requests` ya da tarayıcıda `performance.getEntriesByType('resource')` `responseStatus` ile bak.
-- **Hız ölçümü:** PSI API'sinin anahtarsız kotası 0; yerelde Lighthouse (`npx lighthouse <url> --output=json`, mobil öntanım) + `vite preview` ile eski/yeni build'i art arda ölç (veri ve makine değişkenliği büyük, 2+ koşu). Sunucu TTFB ~80 ms (fra1, middleware insana +20 ms); LCP'yi veri + ana iş parçacığı belirliyor.
+- **Hız ölçümü:** PSI API'sinin anahtarsız kotası 0; yerelde Lighthouse (`npx lighthouse <url> --output=json`, mobil öntanım) + `vite preview` ile eski/yeni build'i art arda ölç (veri ve makine değişkenliği büyük, 2+ koşu). Sunucu TTFB Vercel döneminde ~80 ms idi (fra1); Cloudflare'de yeniden ölç; LCP'yi veri + ana iş parçacığı belirliyor.
 - **Yedek:** `yedek.yml` Pazar gecesi `pg_dump` + hesap kimlikleri (şifre hash'i yok) → `age` ile şifreli → ayrı private repoya Release; aynı koşuda boş Postgres 17'ye geri yükleyip satır sayısını doğrular.
 - `sync-live.yml` (adı "5-min", fiilen 2-6 saatte bir) pg_cron'un yapmadığı işleri yapar: hayalet yaklaşan maç, canlı maç istatistiği, 404 force-finish. Takılı "canlı" maçı (`/running`'den düşen) ve saati 30 dk geçmiş başlamamış maçı (iptal/ertelenen `/running`'e hiç girmez) artık pg_cron da `/matches/{id}` ile sorar (`canli_senkron.sql`). pg_cron var diye silme.
 - **Donmuş canlı maç:** PandaScore maçı `/running`'de kapatmadan bırakabiliyor. `canli.durum()` 4 saat hareketsiz `running`'i `postponed` yazar ("Ertelendi"; işaret: `raw_data->>'status'='running'`), pg_cron onu yarım saatte bir sorar. Maç durumunu yazan her yol (`canli.isle`, `_upsert_matches`) bu fonksiyondan geçmeli.
@@ -94,7 +95,7 @@ python kadro.py --takim <id> [--gun 30]                   # Türk takımı kadro
 
 ## Mobil uygulama gerçekleri
 - Uygulama sayfayı `https://app.fextesports.com`'dan **yerel dosyalarla** açar (`server.hostname`; dışarıda böyle bir
-  site yok). Turnstile bu adı ana alan adı üzerinden kabul eder. Web'deki CSP/`vercel.json` uygulamada geçmez.
+  site yok). Turnstile bu adı ana alan adı üzerinden kabul eder. Web'deki CSP/`public/_headers` uygulamada geçmez.
 - `--mode app` build'i `index.html`'den `viewport-fit=cover` ve SW kaydını çıkarır (`vite.config.js`); web'in
   `index.html`'i ve CSP hash'leri bu yüzden değişmez. Android web görünümü sistem çubuklarının arasında durur.
 - Push yalnız kayıtlı hesaba: izin ilk kayıtlı oturumda bir kez sorulur, token `push_token_kaydet` ile yazılır,
@@ -136,7 +137,7 @@ Projede otomatik test yok. Değişiklik şöyle doğrulanır:
 - Navbar'a öğe ekleyip genişliği ölçmeden bırakma → satır taşınca lucide ikonları flex içinde ezilir; 8 öğe ikonlu ~1410 px, ikonsuz ~1234 px ister (girişli). Ölçüm yöntemi ve eşikler (`NAV_HAMBURGER_PX`, `NAV_IKONLU_PX`) `Navbar.jsx` başında; ikisini de yeniden ölç.
 - UI'da "Model" ya da "AI" deme → tahmin motorunun adı Fextopus.
 - `index.html`'e `data-varsayilan="<anahtar>"`'sız varsayılan `<meta>`/`<title>` ekleme ya da tek oyunluk sayfada ortak `setActiveGame`'i çağırma → React 19 etiketi üzerine yazmaz, DOM'da çift olur (`SeoHead` yalnız işaretliyi ayırır); sayfa oyunu `useSayfaOyunu` (`?oyun=`) ile tutulur, ana sayfa filtresi bozulmaz.
-- `index.html`'deki iki satır içi betiği değiştirip `vercel.json` CSP'sindeki sha256'yı güncellemeden bırakma → CSP zorunluyken betik çalışmaz (hash `dist/index.html`'den hesaplanır). Satır içi `onload=` gibi olay özniteliği ekleme (`'unsafe-hashes'` 6 Kas'ta çıktı); dış font/CSS alanı ekleme (CSP'de yalnız `'self'`). `/api/og` URL'sini middleware dışında üretme → imzasız istek statik karta düşer (`lib/ogImza.js`).
+- `index.html`'deki iki satır içi betiği değiştirip `public/_headers` CSP'sindeki sha256'yı güncellemeden bırakma → CSP zorunluyken betik çalışmaz (hash `dist/index.html`'den hesaplanır). Satır içi `onload=` gibi olay özniteliği ekleme (`'unsafe-hashes'` 6 Kas'ta çıktı); dış font/CSS alanı ekleme (CSP'de yalnız `'self'`).
 - `matches`'a `postgres_changes` aboneliği açma ya da tabloyu `supabase_realtime` yayınına ekleme → her satır yazımı (ETL'in değişmeyen yazımları dahil) tam satırıyla her açık sekmeye gider. Canlı veri `maclar` Broadcast'inden; yeni abone `subscribeToMatchesUpdates`'i kullanır. Yoklama için düz `setInterval` değil `useYenileme`.
 - Middleware'de sayfanın ana varlığını `sbFetch` ile çekme → hatayı "yok"la karıştırır; `sbBul` kullan, boşsa `YOK` dön (404 + noindex), hata SPA'ya düşer (geçici arıza 404 olmasın).
 - Bot sayfasının ana listesini `sbFetchAll` ile çekme ya da takım maçını `or=(team_a_id…,team_b_id…)` + küçük `limit` ile sorma → hata `[]` olur, boş sayfa 24 sa önbellekte kalır; yanlış plan bir yıldır oynamayan takımda 3 sn'yi aşıyordu; `sbListe` + taraf başına iki sorgu (`idx_matches_finished_form_a/b`).

@@ -1,65 +1,24 @@
 /**
- * Vercel Edge Middleware — sosyal crawler'lar için OG meta enjeksiyonu.
+ * Bot HTML'i (SEO + sosyal önizleme) — Cloudflare Pages Functions'ta
+ * `functions/_middleware.js` çağırır (9 Ara 2026'ya kadar Vercel Edge Middleware'di).
  *
  * Sorun: SPA meta etiketlerini JS ile set eder; crawler'lar (X, Discord, Reddit,
  * WhatsApp...) JS çalıştırmaz → paylaşımda kart çıkmaz.
  *
- * Çözüm: bot user-agent'ları algıla → /news/* ve /match/* için Supabase'den veri
- * çek → OG meta + og:image=/api/og?... içeren minimal HTML döndür. Gerçek
- * kullanıcı → next() (normal SPA). Her hata → next() (asla sayfayı bozma).
+ * Çözüm: bot user-agent'ları algıla → sayfanın verisini Supabase'den çek → OG meta
+ * + gövde içeren HTML döndür. Gerçek kullanıcı → next() (statik SPA kabuğu).
+ * Her hata → next() (asla sayfayı bozma).
  *
- * ─── Kardeş kural: vercel.json → headers ────────────────────────────────────
- * `*.vercel.app` host'larına `X-Robots-Tag: noindex, nofollow` basılıyor.
- * Sebep: 2026-09-08'e kadar esports-platform-brown.vercel.app HTTP 200
- * dönüyordu ve kendi robots.txt'i "Allow: /" diyordu — sitenin TAMAMI ikinci
- * bir alan adında taranabilir haldeydi. GSC bunu "Kopya, Google kullanıcıdan
- * farklı bir standart sayfa seçti" olarak raporluyordu.
+ * Hangi yollarda çağrıldığı `public/_routes.json`'da (include listesi = eski
+ * Vercel matcher'ı). Liste bilerek dar: listedeki her istek Functions kotasından
+ * (ücretsiz plan günde 100 bin) yer; statik dosyalar kotasız.
  *
- * robots.txt `Disallow` YERİNE `noindex` seçildi: Disallow yalnızca taramayı
- * engeller, ZATEN dizinde olan sayfaları çıkarmaz — Google noindex'i
- * görebilmek için sayfayı tarayabilmek zorunda.
- *
- * Alan adını Vercel'den silmek çözüm DEĞİL: her dağıtımın kendi
- * <proje>-<hash>.vercel.app adresi var, sabit takma adı silmek onları
- * kapsamaz. Joker host kuralı hepsini birden kapsıyor.
- *
- * `/api/(.*)` → `X-Robots-Tag: noindex` (28 Eki): Google `/api/og?...` paylaşım
- * görsellerini sayfa gibi tarayıp "dizine eklenmedi" listesini dolduruyordu.
- * robots.txt Disallow DEĞİL: sosyal tarayıcılar OG görselini okuyabilmeli.
- *
- * ⚠️ vercel.json KATI ŞEMA doğrular: şemada olmayan üst düzey anahtar
- * (ör. açıklama için eklenen `_comment_*`) dağıtımı komple başarısız yapar.
- * 2026-09-08'de bu yüzden bir dağıtım sessizce düştü. Açıklamalar buraya.
+ * Önizleme/ikinci alan adı (`*.pages.dev`) noindex: statik yanıtlarda
+ * `public/_headers`, buradaki yanıtlarda `functions/_middleware.js` basar.
+ * Sebep: 2026-09-08'e kadar *.vercel.app adresi taranabilir haldeydi, GSC
+ * "Kopya, Google farklı standart seçti" raporluyordu. robots.txt Disallow
+ * değil noindex: Disallow zaten dizindeki sayfayı çıkarmaz.
  */
-import { next } from '@vercel/edge'
-import { ogImzala } from './lib/ogImza.js'
-
-export const config = {
-  // Detay rotaları + liste rotaları. Liste rotaları 2026-09-08'de eklendi:
-  // öncesinde botlara canonical'sız, birbirinin AYNISI olan index.html kabuğu
-  // gidiyordu (bkz. buildForStatic). Matcher bilerek dar tutuluyor — her
-  // istekte middleware çalıştırmak Vercel çağrı bütçesini yer.
-  matcher: [
-    '/',
-    '/matches',
-    '/rankings',
-    '/tournaments',
-    '/stats',
-    '/players',
-    '/scout',
-    '/turk-takimlari',
-    '/gizlilik',
-    '/kullanim-kosullari',
-    '/kvkk',
-    '/news',
-    '/news/:path*',
-    '/match/:path*',
-    '/team/:path*',
-    '/player/:path*',
-    '/tournament/:path*',
-    '/lig/:path*',
-  ],
-}
 
 // Geniş kapsam: isimli crawler'lar + jenerik önizleme/araç token'ları. Gerçek
 // tarayıcı UA'ları (Mozilla/Chrome/Safari/Edg) bu token'ları içermez → etkilenmez.
@@ -78,9 +37,11 @@ const BOT_RE = /(bot|crawler|spider|slurp|preview|unfurl|embed|opengraph|open gr
 // kotasından (ayda 1M) yer; kurala uyan bot hiç istek atmasın. İkisini eş tut.
 const DEGERSIZ_BOT_RE = /(ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|dataforseobot|blexbot|serpstatbot|barkrowler|seekportbot|gptbot|ccbot|claudebot|anthropic-ai|amazonbot|meta-externalagent|imagesiftbot|omgili|diffbot|timpibot)/i
 
-// Canonical = DAİMA üretim domaini + temiz path (query yok). www/vercel.app/utm
+// Canonical = DAİMA üretim domaini + temiz path (query yok). www/pages.dev/utm
 // varyantları tek canonical'da toplanır → "duplicate without user-selected canonical" biter.
-const SITE_ORIGIN = (process.env.SITE_URL || 'https://fextesports.com').replace(/\/+$/, '')
+// İstek başına middleware'den gelir (Cloudflare'de process.env yok).
+let ENV = {}
+let SITE_ORIGIN = 'https://fextesports.com'
 
 const GAME_META = {
   valorant: { label: 'VALORANT', accent: 'FF4655' },
@@ -146,8 +107,8 @@ function newsPath(row) {
 }
 
 async function sbFetchAll(path) {
-  const base = process.env.VITE_SUPABASE_URL
-  const key = process.env.VITE_SUPABASE_ANON_KEY
+  const base = ENV.VITE_SUPABASE_URL
+  const key = ENV.VITE_SUPABASE_ANON_KEY
   if (!base || !key) return []
   const res = await fetch(`${base}/rest/v1/${path}`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` },
@@ -161,8 +122,8 @@ async function sbFetchAll(path) {
 // middleware SPA'ya düşer. sbFetchAll hatayı [] yapar; o boş sayfa 24 sa önbellekte
 // Google'a gidiyordu (18 Kas: /team/1537 soğuk önbellekte 3 sn sınırına takıldı).
 async function sbListe(path) {
-  const base = process.env.VITE_SUPABASE_URL
-  const key = process.env.VITE_SUPABASE_ANON_KEY
+  const base = ENV.VITE_SUPABASE_URL
+  const key = ENV.VITE_SUPABASE_ANON_KEY
   if (!base || !key) throw new Error('supabase env yok')
   const res = await fetch(`${base}/rest/v1/${path}`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` },
@@ -181,8 +142,8 @@ async function sbFetch(path) {
 // boş sonuçla karıştırır; burada hata fırlatılır → middleware SPA'ya düşer (200),
 // null ise varlık gerçekten yok → 404. Geçici Supabase arızası Google'a 404 göstermesin.
 async function sbBul(path) {
-  const base = process.env.VITE_SUPABASE_URL
-  const key = process.env.VITE_SUPABASE_ANON_KEY
+  const base = ENV.VITE_SUPABASE_URL
+  const key = ENV.VITE_SUPABASE_ANON_KEY
   if (!base || !key) throw new Error('supabase env yok')
   const res = await fetch(`${base}/rest/v1/${path}`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` },
@@ -223,17 +184,13 @@ function isShareableMatch(scheduledAt) {
   return t >= Date.now() - OG_FRESH_DAYS * 86400000  // son 7 gün + tüm gelecek
 }
 
-// URL imzalı (lib/ogImza.js): api/og imzasız isteği statik karta yollar.
-// OG_SECRET yoksa imzalı URL üretilemez → doğrudan statik kart.
-async function ogImageUrl(origin, p) {
-  const secret = process.env.OG_SECRET
-  if (!secret) return `${origin}${STATIC_OG}`
-  const qs = new URLSearchParams()
-  for (const [k, v] of Object.entries(p)) {
-    if (v != null && v !== '') qs.set(k, String(v))
-  }
-  qs.set('sig', await ogImzala(qs, secret))
-  return `${origin}/api/og?${qs.toString()}`
+// Dinamik kart üreticisi (`@vercel/og`, kart başına ~1,7 sn CPU) Cloudflare'e
+// taşınmadı: ücretsiz planda istek başına 10 ms CPU sınırı var. Şimdilik herkes
+// statik marka kartını alır; çağrı yerleri parametreleri hâlâ veriyor, kart
+// üretimi geri gelirse (ör. GitHub Actions'ta önceden üretip Storage'a koymak)
+// yalnız bu fonksiyon değişir. Eski /api/og linkleri `_redirects`'te statik karta.
+async function ogImageUrl(origin) {
+  return `${origin}${STATIC_OG}`
 }
 
 // PandaScore turnuva adları PARÇALI gelir: lig ("VCT") + etkinlik
@@ -1042,8 +999,8 @@ async function staticFeedHtml(feed, origin) {
     // yayınlayan neredeyse kimse yok; sayfanın değeri tam olarak o sayılar.
     // get_prediction_accuracy STABLE olduğu için PostgREST GET ile çağrılabiliyor.
     if (feed === 'stats') {
-      const base = process.env.VITE_SUPABASE_URL
-      const key = process.env.VITE_SUPABASE_ANON_KEY
+      const base = ENV.VITE_SUPABASE_URL
+      const key = ENV.VITE_SUPABASE_ANON_KEY
       if (!base || !key) return ''
       const res = await fetch(`${base}/rest/v1/rpc/get_prediction_accuracy?days_back=0`, {
         headers: { apikey: key, Authorization: `Bearer ${key}` },
@@ -1243,7 +1200,9 @@ async function buildForStatic(path, origin, url) {
   return htmlDoc({ title: meta.title, desc: meta.desc, url, img: `${origin}${STATIC_OG}`, type: 'website', jsonLd, body })
 }
 
-export default async function middleware(req) {
+export default async function botHtml(req, env, next) {
+  ENV = env || {}
+  SITE_ORIGIN = (ENV.SITE_URL || 'https://fextesports.com').replace(/\/+$/, '')
   const ua = req.headers.get('user-agent') || ''
   const url = new URL(req.url)
   // ?__og=1 → tarayıcıda elle doğrulama için OG HTML'i zorla (bot olmasan da)
@@ -1252,7 +1211,7 @@ export default async function middleware(req) {
   // Sonda '/' olan adres (`/team/1/`) → '/'suz hâline 301 (bot ve insan). Eskiden 200 +
   // KENDİNE canonical dönüyordu: her sayfanın ikinci kopyası, GSC "kullanıcı tarafından
   // seçilen standart sayfa olmadan kopya" / "Google farklı standart seçti" (7 Ara 2026).
-  // Asıl iş vercel.json `trailingSlash: false`; bu, o kural devreye girmezse diye yedek.
+  // Cloudflare'de yalnız `_routes.json`'daki yollarda koşar; diğer yollar için Redirect Rule.
   if (url.pathname.length > 1 && url.pathname.endsWith('/')) {
     const temiz = url.pathname.replace(/\/+$/, '') || '/'
     return new Response(null, {
@@ -1293,7 +1252,7 @@ export default async function middleware(req) {
     const path = url.pathname
 
     // canonical + iç linkler + OG görsel = üretim domaini (req host'u DEĞİL) →
-    // www/vercel.app/utm varyantları tek canonical'da toplanır.
+    // www/pages.dev/utm varyantları tek canonical'da toplanır.
     const canon = SITE_ORIGIN + path
     let html = null
     const seg = path.split('/')[2]

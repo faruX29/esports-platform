@@ -24,7 +24,9 @@
 // tarayıcı UA'ları (Mozilla/Chrome/Safari/Edg) bu token'ları içermez → etkilenmez.
 // Kullanıcı adına sayfa açan yapay zekâ ajanlarının UA'sında "bot" yok
 // (Perplexity-User; ChatGPT-User'ı yalnız "+https://openai.com/bot" eki yakalıyordu).
-const BOT_RE = /(bot|crawler|spider|slurp|preview|unfurl|embed|opengraph|open graph|metadata|validator|facebookexternalhit|whatsapp|telegram|slack|discord|twitter|reddit|linkedin|pinterest|applebot|skype|vkshare|iframely|curl|wget|python-requests|axios|go-http|okhttp|headless|perplexity-user|chatgpt-user|claude-user)/i
+// Google'ın test araçları (Zengin Sonuç Testi, GSC Canlı URL testi) "Google-InspectionTool":
+// "bot" yok → SPA kabuğunu görüp "öğe algılanmadı" diyordu (9 Ara 2026).
+const BOT_RE = /(bot|inspectiontool|crawler|spider|slurp|preview|unfurl|embed|opengraph|open graph|metadata|validator|facebookexternalhit|whatsapp|telegram|slack|discord|twitter|reddit|linkedin|pinterest|applebot|skype|vkshare|iframely|curl|wget|python-requests|axios|go-http|okhttp|headless|perplexity-user|chatgpt-user|claude-user)/i
 
 // Bize ZİYARETÇİ GETİRMEYEN botlar: SEO araçları + yapay zekâ EĞİTİM tarayıcıları.
 // Bunlara bot HTML'i ÜRETİLMEZ, SPA kabuğu gider (statik, 0 CPU).

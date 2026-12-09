@@ -89,8 +89,9 @@ export default function SeoHead({
       {canonical && <meta property="og:url" content={canonical} />}
       {image && <meta property="og:image" content={image} />}
 
-      {/* Twitter / X Card */}
-      <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
+      {/* Twitter / X Card — görsel verilmezse index.html'deki og-default.jpg (1200x630)
+          yerinde kalır; kart her durumda büyük görselli (eskiden 'summary' + büyük görsel çelişiyordu). */}
+      <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content={fullTitle} />
       {description && <meta name="twitter:description" content={description} />}
       {image && <meta name="twitter:image" content={image} />}

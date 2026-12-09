@@ -7,6 +7,7 @@ import { getRoleBadge, normalizeRoleForGame } from '../utils/roleHelper'
 import { useUser } from '../context/UserContext'
 import { summarizePlayerMatchStats, metricBars, pickRowTimestamp } from '../utils/playerMetrics'
 import InitialsImage from '../components/InitialsImage'
+import SeoHead from '../components/SeoHead'
 import { normalizeGameId } from '../utils/gameUtils'
 import { KartLink } from '../components/KartLink'
 import { DeepScoutBadge } from '../components/ScoutSignals'
@@ -565,8 +566,13 @@ export default function PlayersPage() {
 
   return (
     <div style={{ maxWidth: 1440, margin: '0 auto', padding: '24px 16px 80px', color: 'var(--text-1)', position: 'relative' }}>
-      {/* Sekme başlığı: bu sayfalar genel "feXt — Espor Maçları…" başlığında kalıyordu */}
-      <title>Oyuncular | feXt</title>
+      {/* Çıplak <title> index.html varsayılanını ayırmıyordu: DOM'da iki başlık, canonical yok,
+          açıklama varsayılan. SeoHead hepsini çözer; metinler bot HTML'iyle (STATIC_ROUTES) aynı. */}
+      <SeoHead
+        title="Oyuncular — Espor Oyuncu Profilleri ve İstatistikleri"
+        description="VALORANT, CS2 ve LoL oyuncularının profilleri, takımları ve maç istatistikleri."
+        type="website"
+      />
       <div style={{
         position: 'absolute',
         inset: 0,

@@ -66,6 +66,33 @@ def oyun_adi(slug) -> str:
     s = str(slug or '').strip().lower()
     return _OYUN_ADI.get(s, s.upper() or 'ESPOR')
 
+
+_TSI = timezone(timedelta(hours=3))
+_AY = ('Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz',
+       'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık')
+
+
+def tr_tarih(deger, saatli: bool = True) -> Optional[str]:
+    """Fact sheet tarihi → "11 Aralık 2026, 15:00 (TSİ)". Ham ISO verilince 3.5 Flash-Lite
+    onu habere aynen yazıyordu ("2026-12-11 12:00:00+00:00 tarihindeki", 9 Ara).
+    Ayrıştırılamazsa None (çağıran satırı atlar)."""
+    if not deger:
+        return None
+    if isinstance(deger, datetime):
+        dt = deger
+    else:
+        try:
+            dt = datetime.fromisoformat(str(deger).strip().replace('Z', '+00:00'))
+        except ValueError:
+            return None
+    yalniz_gun = not isinstance(deger, datetime) and len(str(deger).strip()) <= 10
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(_TSI)
+    metin = f"{dt.day} {_AY[dt.month - 1]} {dt.year}"
+    if saatli and not yalniz_gun:
+        metin += f", {dt:%H:%M} (TSİ)"
+    return metin
+
 # ── Editor persona injected as system prompt ──────────────────────────────────
 SYSTEM_PROMPT = (
     "Sen profesyonel bir espor editörüsün. Maç verilerinden ÖZGÜN, tarafsız Türkçe "
@@ -450,7 +477,7 @@ class FactSheetBuilder:
         tier_label = _TIER_LABELS.get(tier, "Bilinmeyen Tier")
         t_name = tournament.get("name") or match.get("tournament_name") or "Ana Sahne"
         game = oyun_adi((match.get("game") or {}).get("slug") or match.get("game_slug"))
-        when = match.get("scheduled_at") or "yakında"
+        when = tr_tarih(match.get("scheduled_at")) or "yakında"
 
         lines = [
             "MAÇ ÖNİZLEME RAPORU",
@@ -524,8 +551,10 @@ class FactSheetBuilder:
             f"Oyuncu: {player}",
             f"Oyun: {game}",
             f"Hareket: {hareket}",
-            f"Tarih: {transfer.get('transfer_date')}",
         ]
+        tarih = tr_tarih(transfer.get("transfer_date"), saatli=False)
+        if tarih:
+            lines.append(f"Tarih: {tarih}")
         turk = _turk_satiri((new_team, transfer.get("tr_yeni")), (old_team, transfer.get("tr_eski")))
         if turk:
             lines.append(turk)
@@ -657,14 +686,15 @@ class FactSheetBuilder:
 
         # Map & tempo signals from match_stats rows
         map_lengths: list[float] = []
-        map_count = max(a_score, b_score, 0)
+        # Oynanan harita = skorların toplamı. games_detail sayılmaz: PandaScore Bo3'te
+        # oynanmayan 3. haritayı 'not_started' diye listeliyor → 2-0 biten seriye
+        # "üç harita sürdü" yazılıyordu (3.5 Flash-Lite'a geçince sıklaştı, 9 Ara).
+        map_count = a_score + b_score
 
         for row in stats_rows:
             stats = row.get("stats") or {}
             details = stats.get("games_detail") or stats.get("maps") or []
             if isinstance(details, list):
-                if len(details) > map_count:
-                    map_count = len(details)
                 for detail in details:
                     secs = (
                         detail.get("duration_seconds")

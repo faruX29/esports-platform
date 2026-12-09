@@ -50,19 +50,21 @@ class GeminiAdapter(BaseLLMAdapter):
     """
     Google Gemini adapter using the google-genai SDK (v1+).
 
-    Default model: gemini-2.5-flash — Google's current balanced model.
+    Default model: gemini-3.5-flash-lite. 1 Aralık 2026'dan beri Google gemini-2.5-flash
+    isteklerini zaten buna yönlendiriyordu (9 Ara'da açıkça yazıldı). temperature
+    verilmez: Gemini 3 ailesinde Google varsayılanda (1.0) bırakılmasını öneriyor.
     API key is fetched from Config.GEMINI_API_KEY.
     max_output_tokens is intentionally unset — let the model write freely.
     """
 
-    DEFAULT_MODEL = "gemini-2.5-flash"
-    DEFAULT_TEMPERATURE = 0.7
+    DEFAULT_MODEL = "gemini-3.5-flash-lite"
+    DEFAULT_TEMPERATURE: Optional[float] = None
 
     def __init__(
         self,
         api_key: Optional[str] = None,
         model: str = DEFAULT_MODEL,
-        temperature: float = DEFAULT_TEMPERATURE,
+        temperature: Optional[float] = DEFAULT_TEMPERATURE,
     ) -> None:
         from config import Config
 
@@ -103,9 +105,10 @@ class GeminiAdapter(BaseLLMAdapter):
         try:
             cfg_kwargs: dict = {
                 "system_instruction": system_prompt,
-                "temperature": self._temperature,
                 "response_mime_type": "application/json",
             }
+            if self._temperature is not None:
+                cfg_kwargs["temperature"] = self._temperature
             if response_schema is not None:
                 cfg_kwargs["response_schema"] = response_schema
 
@@ -114,8 +117,8 @@ class GeminiAdapter(BaseLLMAdapter):
                 contents=user_prompt,
                 config=types.GenerateContentConfig(**cfg_kwargs),
             )
-            # Harcamayı ölçmek için (24 Eki'ye kadar hiç loglanmıyordu): 2.5 Flash'ta
-            # düşünme token'ı çıktı fiyatından faturalanır, ayrı görünmeli.
+            # Harcamayı ölçmek için (24 Eki'ye kadar hiç loglanmıyordu): düşünme token'ı
+            # çıktı fiyatından faturalanır, ayrı görünmeli.
             u = getattr(response, "usage_metadata", None)
             if u is not None:
                 logger.info(

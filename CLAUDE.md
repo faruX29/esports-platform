@@ -110,6 +110,7 @@ Projede otomatik test yok. Değişiklik şöyle doğrulanır:
 - **RLS/yetki:** anon anahtarla REST'e dışarıdan iste; yazma testi veri değiştirmesin diye `{"id":null}` gönder (42501 = RLS reddetti, 23502 = RLS geçti).
 - **SEO/bot HTML:** Googlebot UA ile iste, `?__og=1&cb=<rastgele>` ekleyip önbelleği atla. `<title>` middleware'deki varsayılan kabuk başlığıysa sayfa bozuktur. `__og=1` değersiz bot kontrolünü de atlar: GPTBot gibi `DEGERSIZ_BOT_RE` botunu yalnız `?cb=` ile dene (kabuk dönmeli).
 - **Frontend:** `npm run build` + `npm run lint`, sonra canlıda ekran görüntüsü.
+- **Cloudflare önizlemesi:** `*.pages.dev` Türkiye'de TLS'te engelli (buradan ve WebFetch'ten açılmaz); yerelde `npx wrangler pages dev dist --binding VITE_SUPABASE_URL=… --binding VITE_SUPABASE_ANON_KEY=…` ile dene, son testi canlı alan adında yap (sorunda CF panelinde önceki deploy'a Rollback).
 - **Animasyon:** gizli tarayıcı panelinde IntersectionObserver tetiklenmez; ekrana girince başlayanı konsolda `window.IntersectionObserver = undefined` + SPA içi gezinmeyle (`pushState` + `popstate`) zorla.
 - **Ölçüm/zamanlama:** panel gizliyken rAF, ResizeObserver ve CSS geçişleri de durur; konum/animasyon testini görünmez Chrome'da yap (`chrome --headless=new --remote-debugging-port=…` + Python `websockets` ile CDP `Runtime.evaluate`).
 - **Yerel dev:** `index.html` SW'yi dev'de de kaydeder, `/src/` modüllerini önbelleğe alır; "does not provide an export named" görürsen SW'yi kaldır + `caches.delete('fext-static-v1')`.

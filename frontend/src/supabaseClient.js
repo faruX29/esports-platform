@@ -161,6 +161,20 @@ let kanalHicBaglandi = false
 let kapatmaZamanlayicisi = null
 let kapanisSozu = null  // removeChannel sürerken yeni kanal açılmaz (aşağıya bak)
 
+// WebSocket açamayan tarayıcıda (eklenti, ağ engeli) realtime-js subscribe() senkron
+// hata fırlatır; useEffect içinde olduğu için sayfa hata ekranına düşüyordu (client_errors,
+// 16 Kas–7 Ara 20 kez, çoğu haber detayı). Kanal açılamazsa null döner, sayfa yoklamayla sürer.
+// Soket bağlı değilken removeChannel kanalı hemen listeden çıkarır.
+export function kanalaGuvenliAbone(kanal, geriCagirim) {
+	try {
+		return kanal.subscribe(geriCagirim)
+	} catch (err) {
+		console.warn('Canlı kanal açılamadı:', err?.message || err)
+		supabase.removeChannel(kanal).catch(() => {})
+		return null
+	}
+}
+
 function macDinleyicilerineYay(olay) {
 	for (const dinleyici of macDinleyicileri) {
 		try {
@@ -185,7 +199,7 @@ function macKanaliniAc() {
 		kapanisSozu.then(() => { if (!macKanali && macDinleyicileri.size > 0) macKanaliniAc() })
 		return
 	}
-	macKanali = supabase
+	const kanal = supabase
 		.channel(MACLAR_KONUSU)
 		.on('broadcast', { event: 'degisim' }, ({ payload }) => {
 			const eventType = payload?.tur === 'insert' ? 'INSERT' : 'UPDATE'
@@ -195,17 +209,18 @@ function macKanaliniAc() {
 				macDinleyicilerineYay({ eventType, new: yeni, old: eski ? { id: yeni.id, ...eski } : {} })
 			}
 		})
-		.subscribe(durum => {
-			if (durum === 'SUBSCRIBED') {
-				const yenidenBaglandi = kanalHicBaglandi
-				kanalHicBaglandi = true
-				kanalDurumunuAyarla(true)
-				if (yenidenBaglandi) macDinleyicilerineYay({ eventType: 'RESYNC', new: {}, old: {} })
-			} else {
-				// CHANNEL_ERROR / TIMED_OUT / CLOSED: realtime-js kendisi yeniden dener.
-				kanalDurumunuAyarla(false)
-			}
-		})
+	// Açılamazsa macKanali null kalır; bağlantı "kopuk" sayılır, sayfalar yoklar.
+	macKanali = kanalaGuvenliAbone(kanal, durum => {
+		if (durum === 'SUBSCRIBED') {
+			const yenidenBaglandi = kanalHicBaglandi
+			kanalHicBaglandi = true
+			kanalDurumunuAyarla(true)
+			if (yenidenBaglandi) macDinleyicilerineYay({ eventType: 'RESYNC', new: {}, old: {} })
+		} else {
+			// CHANNEL_ERROR / TIMED_OUT / CLOSED: realtime-js kendisi yeniden dener.
+			kanalDurumunuAyarla(false)
+		}
+	})
 }
 
 function macKanaliniKapatmayiPlanla() {
@@ -254,7 +269,7 @@ export function subscribeToMatchesChannelStatus(onChange) {
 export function subscribeToNewsComments(newsId, { onInsert, onDelete } = {}) {
 	if (!newsId) return () => {}
 
-	const channel = supabase
+	const channel = kanalaGuvenliAbone(supabase
 		.channel(`news_comments_${String(newsId).replace(/[^a-z0-9]/gi, '_')}_${Math.random().toString(36).slice(2, 9)}`)
 		.on(
 			'postgres_changes',
@@ -265,11 +280,10 @@ export function subscribeToNewsComments(newsId, { onInsert, onDelete } = {}) {
 			'postgres_changes',
 			{ event: 'DELETE', schema: 'public', table: 'news_comments', filter: `news_id=eq.${newsId}` },
 			payload => { if (typeof onDelete === 'function') onDelete(payload.old) }
-		)
-		.subscribe()
+		))
 
 	return () => {
-		supabase.removeChannel(channel)
+		if (channel) supabase.removeChannel(channel)
 	}
 }
 

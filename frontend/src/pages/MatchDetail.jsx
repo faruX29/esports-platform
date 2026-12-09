@@ -5,7 +5,7 @@
  */
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useParams, useNavigate, Link }             from 'react-router-dom'
-import { supabase, subscribeToMatchesUpdates }      from '../supabaseClient'
+import { supabase, subscribeToMatchesUpdates, kanalaGuvenliAbone } from '../supabaseClient'
 import { useYenileme, useCanliBaglanti }            from '../hooks/useYenileme'
 import { isTurkishTeam, useTurkTakimlar }                           from '../constants'
 import { useUser }                                 from '../context/UserContext'
@@ -630,7 +630,7 @@ function CommunityPredictionPool({ matchId, teamAName, teamBName, aiWin, isFinis
 
     let active = true
 
-    const channel = supabase
+    const channel = kanalaGuvenliAbone(supabase
       .channel(`community_votes_${matchId}`)
       .on(
         'postgres_changes',
@@ -638,12 +638,11 @@ function CommunityPredictionPool({ matchId, teamAName, teamBName, aiWin, isFinis
         () => {
           if (active) hydrateVotes()
         },
-      )
-      .subscribe()
+      ))
 
     return () => {
       active = false
-      supabase.removeChannel(channel)
+      if (channel) supabase.removeChannel(channel)
     }
   }, [fallbackLocal, hydrateVotes, matchId])
 
@@ -1159,7 +1158,7 @@ function MVPVoting({ matchId, players, isFinished }) {
 
     let active = true
 
-    const channel = supabase
+    const channel = kanalaGuvenliAbone(supabase
       .channel(`mvp_votes_${matchId}`)
       .on(
         'postgres_changes',
@@ -1167,12 +1166,11 @@ function MVPVoting({ matchId, players, isFinished }) {
         () => {
           if (active) fetchVotes()
         }
-      )
-      .subscribe()
+      ))
 
     return () => {
       active = false
-      supabase.removeChannel(channel)
+      if (channel) supabase.removeChannel(channel)
     }
   }, [matchId, fetchVotes])
 

@@ -245,12 +245,19 @@ function predHook(pa, pb, aName, bName) {
   return `Fextopus: %${Math.round(favProb * 100)} ${fav}`
 }
 
+// Maç durumu → schema.org eventStatus. İptal/ertelenen maç "Scheduled" kalırsa Google
+// olmayan etkinliği zengin sonuçta gösterebilir. Bitenin ayrı değeri yok (Scheduled doğru).
+const ETKINLIK_DURUMU = {
+  canceled: 'https://schema.org/EventCancelled',
+  postponed: 'https://schema.org/EventPostponed',
+}
+
 // Event yapısal verisi ortak alanları. location + startDate KRİTİK (Google zengin
 // sonuç zorunluları); geri kalanı non-critical öneri. Espor maçı = online etkinlik.
-function eventCommon(url, startDate, desc, img) {
+function eventCommon(url, startDate, desc, img, durum = '') {
   return {
     startDate: startDate || undefined,
-    eventStatus: 'https://schema.org/EventScheduled',
+    eventStatus: ETKINLIK_DURUMU[durum] || 'https://schema.org/EventScheduled',
     eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode',
     location: { '@type': 'VirtualLocation', url },
     description: desc || undefined,
@@ -259,16 +266,37 @@ function eventCommon(url, startDate, desc, img) {
   }
 }
 
-function htmlDoc({ title, desc, url, img, type = 'article', jsonLd = null, body = '', robots = '' }) {
+// Kırıntı (BreadcrumbList) şeması: Google arama sonucunda URL yerine
+// "feXt › Maçlar › PGL Major" gösterir. adimlar = [[ad, yol], ...], son adım sayfanın kendisi.
+function kirinti(origin, adimlar) {
+  return {
+    '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: adimlar.filter(([ad, yol]) => ad && yol).map(([ad, yol], i) => ({
+      '@type': 'ListItem', position: i + 1, name: ad, item: origin + yol,
+    })),
+  }
+}
+
+// JSON-LD'yi script etiketine gömerken '</script>' ile kapanmasın (başlıkta '<' olabilir).
+function ldEtiketi(obj) {
+  return `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>`
+}
+
+function htmlDoc({ title, desc, url, img, type = 'article', jsonLd = null, body = '', robots = '', imgAlt = '' }) {
   const t = esc(title), d = esc(desc), u = esc(url), i = esc(img)
   // Dizine açık sayfada büyük görsel izni: Google Discover'ın şartı (görsel ≥1200px,
   // og 1200x630). Yoksa Google küçük önizleme gösterir ve Discover'a pek girmez.
   const robotsTag = `<meta name="robots" content="${esc(robots || 'max-image-preview:large')}"/>\n`
+  // Görsel şimdilik hep statik marka kartı (og-default.jpg) → alt metni de marka tanımı.
+  const alt = esc(imgAlt || 'feXt — VALORANT, CS2 ve LoL espor maçları, skorlar ve Fextopus tahminleri')
   const imgTags = i ? `<meta property="og:image" content="${i}"/>
 <meta property="og:image:width" content="1200"/>
 <meta property="og:image:height" content="630"/>
-<meta name="twitter:image" content="${i}"/>` : ''
-  const ld = jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>` : ''
+<meta property="og:image:alt" content="${alt}"/>
+<meta name="twitter:image" content="${i}"/>
+<meta name="twitter:image:alt" content="${alt}"/>` : ''
+  // jsonLd tek nesne ya da dizi (sayfa şeması + kırıntı): her biri ayrı etiket
+  const ld = [jsonLd].flat().filter(Boolean).map(ldEtiketi).join('')
   const bodyHtml = body || `<h1>${t}</h1><p>${d}</p><a href="${u}">${t}</a>`
   return `<!DOCTYPE html><html lang="tr"><head>
 <meta charset="utf-8"/>
@@ -277,6 +305,7 @@ function htmlDoc({ title, desc, url, img, type = 'article', jsonLd = null, body 
 <meta name="description" content="${d}"/>
 ${robotsTag}<link rel="canonical" href="${u}"/>
 <meta property="og:type" content="${type}"/>
+<meta property="og:locale" content="tr_TR"/>
 <meta property="og:site_name" content="feXt"/>
 <meta property="og:title" content="${t}"/>
 <meta property="og:description" content="${d}"/>
@@ -386,7 +415,7 @@ async function buildForMatch(id, origin, url) {
   // tarih yoksa geçersiz Event yerine hiç şema basmamak daha doğru).
   const jsonLd = row.scheduled_at ? {
     '@context': 'https://schema.org', '@type': 'SportsEvent', name: `${a} vs ${b}`, sport: 'Esports',
-    ...eventCommon(url, row.scheduled_at, desc, img),
+    ...eventCommon(url, row.scheduled_at, desc, img, row.status),
     competitor: teams, performer: teams,
     // superEvent KALDIRILDI: iç içe SportsEvent (turnuva) sadece name taşıyordu →
     // Google onu ayrı Event gibi doğrulayıp "location/startDate eksik" veriyordu
@@ -414,7 +443,12 @@ async function buildForMatch(id, origin, url) {
     (satirlar.length ? `<h2>İlgili Sayfalar</h2><ul>${satirlar.join('')}</ul>` : '') +
     siteNavHtml(origin)
 
-  return htmlDoc({ title, desc, url, img, jsonLd, body, robots: macDizinDisi(row) ? 'noindex, follow' : '' })
+  const yol = kirinti(origin, [
+    ['feXt', '/'], ['Maçlar', '/matches'],
+    row.tournament_id && turAd ? [turAd, `/tournament/${row.tournament_id}`] : [],
+    [`${a} vs ${b}`, `/match/${id}`],
+  ])
+  return htmlDoc({ title, desc, url, img, jsonLd: [jsonLd, yol], body, robots: macDizinDisi(row) ? 'noindex, follow' : '' })
 }
 
 // Haberde Türk takımı var mı: maçta takım ID'leri, transferde ekler'deki ID'ler,
@@ -490,13 +524,20 @@ async function buildForNews(ref, origin, url) {
         tn: row.tournament_name, c: gm.accent,
       })
     : `${origin}${STATIC_OG}`
+  // Özet boşsa açıklama boş kalmasın (boş meta description = Google kendi parçasını seçer)
+  const desc = row.summary || row.title || 'feXt espor haberi'
+  // Google "Article" zengin sonucu: image ve datePublished önerilen alanlar (eskiden yoktu).
+  // created_at = yayın anı; ayrı bir güncelleme sütunu seçilmediği için dateModified yok.
   const jsonLd = {
     '@context': 'https://schema.org', '@type': 'NewsArticle',
-    headline: row.title || '', description: row.summary || '', inLanguage: 'tr-TR',
-    author: { '@type': 'Organization', name: 'feXt' },
+    headline: row.title || '', description: desc, inLanguage: 'tr-TR',
+    datePublished: row.created_at || undefined,
+    image: img ? [img] : undefined,
+    author: { '@type': 'Organization', name: 'feXt', url: `${origin}/` },
     publisher: { '@type': 'Organization', name: 'feXt', logo: { '@type': 'ImageObject', url: `${origin}/icons/icon-512.png` } },
     mainEntityOfPage: url,
   }
+  const yol = kirinti(origin, [['feXt', '/'], ['Haberler', '/news'], [row.title || 'Haber', guncelYol || new URL(url).pathname]])
   // İç linkler → Googlebot takımları/maçı/turnuvayı takip eder (tarama derinliği).
   const linkItems = []
   if (ref.type === 'match') {
@@ -535,7 +576,7 @@ async function buildForNews(ref, origin, url) {
   }
   const body = `<h1>${esc(row.title || 'feXt')}</h1><p>${esc(row.summary || '')}</p>` +
     (linkItems.length ? `<h2>İlgili Sayfalar</h2><ul>${linkItems.map(l => `<li>${l}</li>`).join('')}</ul>` : '')
-  return htmlDoc({ title: row.title || 'feXt', desc: row.summary || '', url, img, jsonLd, body,
+  return htmlDoc({ title: row.title || 'feXt', desc, url, img, jsonLd: [jsonLd, yol], body,
     robots: haberDizinDisi(ref, row, turk) ? 'noindex, follow' : '' })
 }
 
@@ -602,7 +643,8 @@ async function buildForTeam(id, origin, url) {
     : ''
   const body = `<h1>${esc(name)}</h1><p>${esc(desc)}</p>` +
     `${kadroHtml}${matchListHtml(origin, matches, 'Son Maçlar')}${siteNavHtml(origin)}`
-  return htmlDoc({ title, desc, url, img: `${origin}${STATIC_OG}`, type: 'profile', jsonLd, body })
+  const yol = kirinti(origin, [['feXt', '/'], ['Takım sıralaması', '/rankings'], [name, `/team/${id}`]])
+  return htmlDoc({ title, desc, url, img: `${origin}${STATIC_OG}`, type: 'profile', jsonLd: [jsonLd, yol], body })
 }
 
 async function buildForPlayer(id, origin, url) {
@@ -713,7 +755,9 @@ async function buildForPlayer(id, origin, url) {
   const body = `<h1>${esc(nick)}</h1><p>${esc(desc)}</p>` +
     `${p.role ? `<p>Rol: ${esc(p.role)}</p>` : ''}${teamLink}${istBlok}` +
     siteNavHtml(origin)
-  return htmlDoc({ title, desc, url, img: '', type: 'profile', jsonLd, body })
+  // Görselsiz sayfa paylaşımda kartsız çıkıyordu; diğer sayfalar gibi statik marka kartı
+  const yol = kirinti(origin, [['feXt', '/'], ['Oyuncular', '/players'], [nick, `/player/${id}`]])
+  return htmlDoc({ title, desc, url, img: `${origin}${STATIC_OG}`, type: 'profile', jsonLd: [jsonLd, yol], body })
 }
 
 async function buildForTournament(id, origin, url) {
@@ -754,7 +798,12 @@ async function buildForTournament(id, origin, url) {
   const body = `<h1>${esc(name)}</h1>${ligLink}<p>${esc(desc)}</p>` +
     (tarih ? `<p>Tarih: ${esc(tarih)}</p>` : '') +
     asamaGovdeHtml(origin, t.name, matches) + siteNavHtml(origin)
-  return htmlDoc({ title, desc, url, img: `${origin}${STATIC_OG}`, type: 'article', jsonLd, body })
+  const yol = kirinti(origin, [
+    ['feXt', '/'], ['Turnuvalar', '/tournaments'],
+    lig?.slug ? [[lig.ad, lig.yil].filter(Boolean).join(' '), `/lig/${lig.slug}`] : [],
+    [name, `/tournament/${id}`],
+  ])
+  return htmlDoc({ title, desc, url, img: `${origin}${STATIC_OG}`, type: 'article', jsonLd: [jsonLd, yol], body })
 }
 
 /* ── Kalıcı lig sayfası (/lig/<slug>) ──────────────────────────────────────
@@ -785,10 +834,10 @@ function ligMacLi(origin, m, skorlu) {
   return `<li><a href="${origin}/match/${m.id}">${an}${orta}${bn}</a>${tarih ? ` — ${tarih}` : ''}</li>`
 }
 
-function puanDurumuHtml(maclar) {
+function puanDurumuHtml(origin, maclar) {
   const tablo = new Map()
   const satir = t => {
-    if (!tablo.has(t.id)) tablo.set(t.id, { ad: t.name, g: 0, m: 0 })
+    if (!tablo.has(t.id)) tablo.set(t.id, { id: t.id, ad: t.name, g: 0, m: 0 })
     return tablo.get(t.id)
   }
   for (const m of maclar) {
@@ -804,7 +853,8 @@ function puanDurumuHtml(maclar) {
   if (!tablo.size) return ''
   const sirali = [...tablo.values()].sort((x, y) => y.g - x.g || x.m - y.m || String(x.ad).localeCompare(String(y.ad)))
   return `<h3>Puan durumu</h3><table><thead><tr><th>Sıra</th><th>Takım</th><th>G</th><th>M</th></tr></thead><tbody>${
-    sirali.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.ad)}</td><td>${r.g}</td><td>${r.m}</td></tr>`).join('')
+    // Takım adı takım sayfasına bağlı: turnuva/lig → takım iç linki (eskiden düz metindi)
+    sirali.map((r, i) => `<tr><td>${i + 1}</td><td><a href="${origin}/team/${r.id}">${esc(r.ad)}</a></td><td>${r.g}</td><td>${r.m}</td></tr>`).join('')
   }</tbody></table>`
 }
 
@@ -813,7 +863,7 @@ function puanDurumuHtml(maclar) {
 function asamaGovdeHtml(origin, asamaAdi, am) {
   const fikstur = am.filter(m => m.status === 'not_started' || m.status === 'running')
   const sonuc = am.filter(m => m.status === 'finished').reverse()
-  return (ELEME_ASAMA_RE.test(asamaAdi || '') ? '' : puanDurumuHtml(am)) +
+  return (ELEME_ASAMA_RE.test(asamaAdi || '') ? '' : puanDurumuHtml(origin, am)) +
     (fikstur.length ? `<h3>Fikstür</h3><ul>${fikstur.map(m => ligMacLi(origin, m, m.status === 'running')).join('')}</ul>` : '') +
     (sonuc.length ? `<h3>Sonuçlar</h3><ul>${sonuc.map(m => ligMacLi(origin, m, true)).join('')}</ul>` : '') +
     (!am.length ? '<p>Bu aşamanın maçları henüz açıklanmadı.</p>' : '')
@@ -873,7 +923,8 @@ async function buildForLig(slug, origin, url) {
   } : null
   const body = `<h1>${esc(title)}</h1><p>${esc(desc)}</p>${turkHtml}${asamaHtml}${gecmisHtml}${siteNavHtml(origin)}`
   // Tanımlı ama etkinliği olmayan lig: sayfa açık kalır, dizine girmez
-  return htmlDoc({ title, desc, url, img: `${origin}${STATIC_OG}`, type: 'website', jsonLd, body,
+  const yol = kirinti(origin, [['feXt', '/'], ['Turnuvalar', '/tournaments'], [baslik || etkinlik, `/lig/${slug}`]])
+  return htmlDoc({ title, desc, url, img: `${origin}${STATIC_OG}`, type: 'website', jsonLd: [jsonLd, yol], body,
     robots: turnuvalar.length ? '' : 'noindex, follow' })
 }
 
@@ -917,7 +968,8 @@ const STATIC_ROUTES = {
   },
   '/news': {
     title: 'Haberler — Espor Transferleri ve Maç Analizleri',
-    desc: 'Kadro değişiklikleri, transferler ve maç sonrası analizler. Veriler Liquipedia ve resmi kaynaklardan.',
+    // "Veriler Liquipedia'dan" diyordu; Liquipedia 21 Eyl 2026'da kapandı, veri PandaScore'dan
+    desc: 'VALORANT, CS2 ve LoL transferleri, kadro değişiklikleri ve maç sonrası analizler — Türkçe espor haberleri.',
     heading: 'Son haberler',
     feed: 'news',
   },
@@ -1195,9 +1247,17 @@ async function buildForStatic(path, origin, url) {
     name: meta.title,
     description: meta.desc,
     url,
+    inLanguage: 'tr-TR',
     publisher: { '@type': 'Organization', name: 'feXt', url: origin },
   }
-  return htmlDoc({ title: meta.title, desc: meta.desc, url, img: `${origin}${STATIC_OG}`, type: 'website', jsonLd, body })
+  // Organization (logo + sosyal hesaplar) yalnız index.html'deydi; Googlebot bot HTML'i
+  // aldığı için onu HİÇ görmüyordu → marka bilgi kutusu/logo sinyali yoktu. index.html ile eş tut.
+  const kurum = path === '/' ? {
+    '@context': 'https://schema.org', '@type': 'Organization', '@id': `${origin}/#organization`,
+    name: 'feXt', url: `${origin}/`, logo: `${origin}/icons/icon-512.png`,
+    sameAs: ['https://instagram.com/fextesports', 'https://www.tiktok.com/@fextesports'],
+  } : null
+  return htmlDoc({ title: meta.title, desc: meta.desc, url, img: `${origin}${STATIC_OG}`, type: 'website', jsonLd: [jsonLd, kurum], body })
 }
 
 export default async function botHtml(req, env, next) {

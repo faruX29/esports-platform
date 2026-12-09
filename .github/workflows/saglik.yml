@@ -6,8 +6,10 @@ name: Gunluk saglik raporu
 # Esik asilirsa her gun "SORUN" e-postasi; sorun yoksa yalniz Pazartesi "her sey yolunda".
 # Rapor govdesi yalniz e-postada: repo PUBLIC, bu log herkese acik.
 on:
+  # Asil tetik pg_cron 'saglik-tetik' (backend/sql/saglik_tetik.sql): 08:00 TSI'de
+  # workflow_dispatch, her_zaman=false. Bu schedule yedek: GitHub saatlerce geciktiriyor
+  # (26 Kas-8 Ara: 13 gunde 12 kosu, cogu 16:53-02:27 TSI); son 20 saatte dispatch varsa atlanir.
   schedule:
-    # 08:00 TSI. GitHub gecikmesi saatleri bulabilir; rapor zamani govdede yazar.
     - cron: '0 5 * * *'
   workflow_dispatch:
     inputs:
@@ -26,7 +28,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Yedek schedule, pg_cron'un baslattigi kosuyu tekrarlamasin.
+  kontrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      calistir: ${{ steps.k.outputs.calistir }}
+    steps:
+      - id: k
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          CALISTIR=true
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            SON=$(gh run list -R "${{ github.repository }}" --workflow saglik.yml --event workflow_dispatch --limit 1 --json createdAt -q '.[0].createdAt // ""')
+            if [ -n "$SON" ] && [ $(( $(date -u +%s) - $(date -u -d "$SON" +%s) )) -lt 72000 ]; then
+              echo "Son 20 saatte dispatch kosusu var ($SON) - yedek kosu atlandi."
+              CALISTIR=false
+            fi
+          fi
+          echo "calistir=$CALISTIR" >> "$GITHUB_OUTPUT"
+
   saglik:
+    needs: kontrol
+    if: needs.kontrol.outputs.calistir == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:

@@ -128,6 +128,7 @@ Projede otomatik test yok. Değişiklik şöyle doğrulanır:
 - VLR.gg veya başka siteyi kazıma → izinsiz veri.
 - Türkçe karakterli `replace`'ten sonra `assert` atlama → eşleşmezse sessizce hiçbir şey yapmaz.
 - LLM'e anlamı/sırası yazılmamış dizi verme (ör. "LLWWW") → ters okur, yanlış haber üretir.
+- Haber bilgi notuna ham veri koyma (ISO/UTC zaman, `games_detail` uzunluğu) → 3.5 Flash-Lite notu aynen yazar ("2026-12-11 12:00:00+00:00", 2-0'a "üç harita"); tarih `tr_tarih()`, harita sayısı skordan. Haber kusurunda önce `FactSheetBuilder` çıktısına bak.
 - LLM'e turnuva durumu vermeden elenme/tur atlama yazmasına izin verme → tek maç sonucundan "elendi" uydurur; prompt'ta yasakla (`weekly_news.py`).
 - Özel adları çevirtme ("VCT Champions" → "Şampiyonlar Ligi") → prompt'larda `_AD_KURALI` var.
 - Yeni LLM haber türünü `_generate_with_backoff` + `_parse_llm_json` ile doğrudan çağırma → `_uret_makale` kullan (dolgu kontrolü: bulursa bir kez yeniden yazdırır, yine varsa cümleyi atar; kalıplar `_DOLGU_KALIPLARI`, istem kuralı `_DOLGU_KURALI`). İsteme olasılığı ondalık verme ("0.62" → "yüzde 0.62'lik"), `%62` yaz. Haber satırını `team_a_logo`/`team_b_logo`'suz yazma → kapakta ve paylaşım kartında baş harf çıkar.

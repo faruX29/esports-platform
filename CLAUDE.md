@@ -30,6 +30,7 @@ Veri PandaScore'dan gelir; Python ETL Supabase Postgres'e yazar, React SPA okur.
 - `frontend/src/theme.js`: renk token'ları (tek kaynak) · `features.js`: özellik bayrakları
 - `frontend/functions/_middleware.js`: Pages Functions girişi; `lib/botHtml.js` botlara prerender HTML basar (SEO), insana statik SPA
 - `frontend/public/_routes.json` (Functions'ın koştuğu yollar), `_headers` (güvenlik başlıkları + CSP), `_redirects`
+- `frontend/scripts/basliklar-uret.mjs`: Cloudflare `_headers`'ı Functions yanıtlarına **uygulamaz** → derlemede `_headers`'ın `/*` + tam yol bloklarından `lib/guvenlikBasliklari.js` üretir (elle düzenleme), middleware basar; CSP hash'i `dist/index.html`'le tutmazsa derleme durur
 - `frontend/scripts/sitemap-uret.mjs`: site haritalarını derlemede `lib/sitemap.js` ile statik üretir (`npm run build`'in parçası)
 - `social/`: sosyal medya video üreticileri; çıktı `social/cikti/` (gitignore)
 - `.github/workflows/`: zamanlanmış ETL, içerik üretimi, günlük radar videosu

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/sitemap-uret.mjs",
+    "build": "vite build && node scripts/basliklar-uret.mjs && node scripts/sitemap-uret.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
     "build:app": "vite build --mode app && cap sync android",

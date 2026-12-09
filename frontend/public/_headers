@@ -1,7 +1,8 @@
 # Güvenlik başlıkları (9 Ara 2026'ya kadar vercel.json'daydı).
 # CSP'deki iki sha256 = index.html'deki iki satır içi betik; betik değişirse hash'i
-# dist/index.html'den yeniden hesapla. Bu dosya yalnız STATİK yanıtlara uygulanır;
-# functions/ yanıtları (bot HTML'i, sitemap) başlığını kendi basar.
+# dist/index.html'den yeniden hesapla (yanlışsa `npm run build` durur). Cloudflare bu dosyayı
+# yalnız STATİK yanıtlara uygular; _routes.json yollarında middleware aynı başlıkları basar
+# (`/*` + tam yol blokları → derlemede lib/guvenlikBasliklari.js, scripts/basliklar-uret.mjs).
 /*
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff

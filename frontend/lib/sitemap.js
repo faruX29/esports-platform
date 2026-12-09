@@ -193,7 +193,20 @@ async function buildChild(type, base) {
       'id,updated_at,tournament:tournaments!inner(tier)',
       `status=eq.finished&scheduled_at=gte.${encodeURIComponent(cutoff)}&tournament.tier=in.(${TOP_TIERS.join(',')})`
     )
-    return urlset(rows.map(r => ({ loc: `${base}/match/${r.id}`, lastmod: lastmod(r), changefreq: 'monthly', priority: '0.6' })))
+    // + Türk takımının oynadığı C/D/seviyesiz maçlar (9 Ara 2026, kurucu kararı; B bilerek
+    // dışarıda). Bot HTML'i bunları zaten dizinde tutuyor ama harita listelemiyordu.
+    // Kural botHtml.js `macDizinDisi` ile AYNI olmalı (yoksa "haritada ama noindex"): orada
+    // Türk takımı = teams.country_code 'TR' (turk_takimlar değil; elle istisna 2 takım farklı).
+    const trTakim = (await fetchAll('teams', 'id', 'country_code=eq.TR')).map(t => t.id)
+    const turkMaclari = trTakim.length
+      ? (await fetchAll(
+          'matches',
+          'id,updated_at,tournament:tournaments(tier)',
+          `status=eq.finished&scheduled_at=gte.${encodeURIComponent(cutoff)}` +
+          `&or=(team_a_id.in.(${trTakim.join(',')}),team_b_id.in.(${trTakim.join(',')}))`,
+        )).filter(r => !['S', 'A', 'B'].includes(String(r.tournament?.tier || '').trim().toUpperCase().charAt(0)))
+      : []
+    return urlset([...rows, ...turkMaclari].map(r => ({ loc: `${base}/match/${r.id}`, lastmod: lastmod(r), changefreq: 'monthly', priority: '0.6' })))
   }
   if (type === 'tournaments') {
     // Yalnız S/A tier ve son 1 yıl — alt-tier turnuva sayfaları fikstür/sonuç

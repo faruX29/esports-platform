@@ -1004,6 +1004,9 @@ const STATIC_ROUTES = {
     desc: 'Profesyonel VALORANT oyuncularını yan yana karşılaştır: K/D, harita başına kill, galibiyet oranı, son 5 maç formu, ajan ve harita havuzu.',
     heading: 'VALORANT oyuncu karşılaştırma',
     feed: 'scout',
+    // 9 Ara 2026, kurucu kararı: oyuncu verisi 21 Eyl'den donuk, sayfa son 90 günü
+    // gösterdiği için boşalıyor → dizin dışı. Adres ve sayfa açık kalır, linkler izlenir.
+    robots: 'noindex, follow',
   },
   // Yasal sayfalar: içerikleri statik ve SPA içinde. Buraya konmalarının tek
   // sebebi canonical — sitemap'te oldukları için Google onları tarıyor ve
@@ -1257,7 +1260,8 @@ async function buildForStatic(path, origin, url) {
     name: 'feXt', url: `${origin}/`, logo: `${origin}/icons/icon-512.png`,
     sameAs: ['https://instagram.com/fextesports', 'https://www.tiktok.com/@fextesports'],
   } : null
-  return htmlDoc({ title: meta.title, desc: meta.desc, url, img: `${origin}${STATIC_OG}`, type: 'website', jsonLd: [jsonLd, kurum], body })
+  return htmlDoc({ title: meta.title, desc: meta.desc, url, img: `${origin}${STATIC_OG}`, type: 'website', jsonLd: [jsonLd, kurum], body,
+    robots: meta.robots || '' })
 }
 
 export default async function botHtml(req, env, next) {

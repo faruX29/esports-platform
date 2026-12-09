@@ -738,6 +738,8 @@ export default function ScoutEnginePage() {
         description="Profesyonel VALORANT oyuncularını yan yana karşılaştır: K/D, harita başına kill, galibiyet oranı, son 5 maç formu, ajan ve harita havuzu."
         type="website"
       />
+      {/* Dizin dışı (9 Ara 2026): veri 21 Eyl'den donuk; bot HTML'i ve _headers da aynısını söyler */}
+      <meta name="robots" content="noindex, follow" />
       <style>{`
         @keyframes scoutPulse{0%,100%{opacity:1}50%{opacity:.45}}
         .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}

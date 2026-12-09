@@ -36,3 +36,6 @@ https://:version.:project.pages.dev/*
   X-Robots-Tag: noindex, follow
 /search
   X-Robots-Tag: noindex, follow
+# Scout: oyuncu verisi 21 Eyl 2026'dan donuk (kurucu kararı, 9 Ara). Sayfa açık, dizin dışı.
+/scout
+  X-Robots-Tag: noindex, follow

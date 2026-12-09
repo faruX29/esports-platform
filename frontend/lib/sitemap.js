@@ -142,6 +142,8 @@ async function buildChild(type, base) {
       ['/', 'daily', '1.0'], ['/matches', 'daily', '0.9'], ['/news', 'daily', '0.9'],
       ['/news/archive', 'daily', '0.8'], ['/tournaments', 'daily', '0.8'],
       ['/rankings', 'weekly', '0.8'],
+      // Oyuncu listesi: bot HTML'i istatistikli oyunculara link verir (oyuncu haritasıyla eş)
+      ['/players', 'weekly', '0.6'],
       // Türk takımları merkez sayfası (Faz 3): her Türk maçı/haberiyle değişir
       ['/turk-takimlari', 'daily', '0.9'],
       // /stats — Fextopus isabet matrisi. Sitemap'te eksikti (sayfa 5 Eyl'de
@@ -152,7 +154,9 @@ async function buildChild(type, base) {
       ['/gizlilik', 'yearly', '0.3'], ['/kullanim-kosullari', 'yearly', '0.3'],
       ['/kvkk', 'yearly', '0.3'],
     ]
-    return urlset(pages.map(([p, cf, pr]) => ({ loc: base + p, lastmod: today, changefreq: cf, priority: pr })))
+    // Yasal sayfalar (yearly) her gün değişmiyor: her derlemede "bugün" yazmak lastmod'u
+    // güvenilmez kılar, Google da tüm haritanın lastmod'unu yok saymaya başlar → onlarda yok.
+    return urlset(pages.map(([p, cf, pr]) => ({ loc: base + p, lastmod: cf === 'yearly' ? null : today, changefreq: cf, priority: pr })))
   }
   if (type === 'ligler') {
     // Kalıcı lig sayfaları (backend/sql/ligler.sql). Ayrı alt sitemap: lig RPC'si
@@ -193,11 +197,13 @@ async function buildChild(type, base) {
   }
   if (type === 'tournaments') {
     // Yalnız S/A tier ve son 1 yıl — alt-tier turnuva sayfaları fikstür/sonuç
-    // bakımından ince kalıyor ve Google zaten indekslemiyor.
+    // bakımından ince kalıyor ve Google zaten indekslemiyor. İSTİSNA Türk ligleri
+    // (`turk_ligi`, ligler.sql: TCL, VCL Türkiye, TESFED): çoğu B/C ama sitenin Türkçe
+    // ayrıştığı yer; /tournaments bot HTML'i de onları S/A ile birlikte listeliyor.
     const cutoff = new Date(Date.now() - SITEMAP_MATCH_DAYS * 86400000).toISOString()
     const rows = await fetchAll(
       'tournaments', 'id,updated_at',
-      `tier=in.(${TOP_TIERS.join(',')})&begin_at=gte.${encodeURIComponent(cutoff)}`
+      `or=(tier.in.(${TOP_TIERS.join(',')}),turk_ligi.is.true)&begin_at=gte.${encodeURIComponent(cutoff)}`
     )
     return urlset(rows.map(r => ({ loc: `${base}/tournament/${r.id}`, lastmod: lastmod(r), changefreq: 'weekly', priority: '0.6' })))
   }

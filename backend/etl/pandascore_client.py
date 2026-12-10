@@ -137,11 +137,17 @@ class PandaScoreClient:
             return []
 
     def get_match_by_id(self, match_id):
-        """Fetch a single match by ID — used to resolve final score after match leaves /running."""
+        """Fetch a single match by ID — used to resolve final score after match leaves /running.
+
+        None döner ama nedeni `self.son_mac_durumu`'nda: 404 (maç yok), 429 (sınır),
+        None (ağ/istek hatası). "Yok" ile "şimdi cevap alınamadı" ayrı tutulmalı.
+        """
         url = f"{self.base_url}/matches/{match_id}"
         params = {'token': self.api_token}
+        self.son_mac_durumu = None
         try:
             response = requests.get(url, params=params, timeout=30)
+            self.son_mac_durumu = response.status_code
             if response.status_code == 404:
                 logger.warning(f"⚠️  Match {match_id} not found on PandaScore (404)")
                 return None

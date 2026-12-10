@@ -2,6 +2,7 @@ import { Component } from 'react'
 import Mascot from './Mascot'
 import { renderHatasiBildir } from '../utils/hataBildir'
 import { bayatParcadaYenile, parcaHatasiMi, yenilemeBekleniyor } from '../utils/bayatParca'
+import { FEXT } from '../theme'
 
 /**
  * Bir sayfa bileşeni render sırasında hata fırlatırsa tüm SPA'nın beyaz ekrana
@@ -53,7 +54,7 @@ export default class ErrorBoundary extends Component {
         <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
           <button
             onClick={() => window.location.reload()}
-            style={{ padding: '10px 20px', borderRadius: 10, border: 'none', cursor: 'pointer', fontWeight: 700, color: '#fff', background: 'linear-gradient(135deg,#DF4888,#8B3AA0 55%,#6A297F)' }}
+            style={{ padding: '10px 20px', borderRadius: 10, border: 'none', cursor: 'pointer', fontWeight: 700, color: '#fff', background: FEXT.accentGrad }}
           >
             Sayfayı Yenile
           </button>

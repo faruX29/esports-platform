@@ -5,6 +5,7 @@ import { supabase } from '../supabaseClient'
 import PasswordInput from '../components/PasswordInput'
 import { authErrorMessage, SIFRE_EN_AZ, SIFRE_KISA_MESAJ } from '../utils/authError'
 import { CircleCheck } from 'lucide-react'
+import { FEXT } from '../theme'
 
 /**
  * Şifre sıfırlama — kullanıcı e-postadaki linke tıklayınca buraya gelir.
@@ -80,7 +81,7 @@ export default function ResetPasswordPage() {
               <form onSubmit={onSubmit} style={{ display: 'grid', gap: 10 }}>
                 <PasswordInput required minLength={SIFRE_EN_AZ} value={password} onChange={e => setPassword(e.target.value)} placeholder={`Yeni şifre (en az ${SIFRE_EN_AZ} karakter)`} autoComplete="new-password" style={inputStyle} />
                 <PasswordInput required minLength={SIFRE_EN_AZ} value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Yeni şifre (tekrar)" autoComplete="new-password" style={inputStyle} />
-                <button disabled={loading} style={{ marginTop: 4, border: 'none', borderRadius: 11, padding: '11px 12px', cursor: 'pointer', color: '#fff', fontWeight: 800, background: 'linear-gradient(135deg,#DF4888,#8B3AA0 55%,#6A297F)', opacity: loading ? 0.6 : 1 }}>{loading ? 'Güncelleniyor...' : 'Şifreyi Güncelle'}</button>
+                <button disabled={loading} style={{ marginTop: 4, border: 'none', borderRadius: 11, padding: '11px 12px', cursor: 'pointer', color: '#fff', fontWeight: 800, background: FEXT.accentGrad, opacity: loading ? 0.6 : 1 }}>{loading ? 'Güncelleniyor...' : 'Şifreyi Güncelle'}</button>
                 {error && <div style={{ fontSize: 12, color: '#FF4655' }}>{error}</div>}
               </form>
               <button type="button" onClick={onCancel} style={{ marginTop: 14, background: 'transparent', border: 'none', color: 'var(--text-4)', fontSize: 12, cursor: 'pointer', textDecoration: 'underline' }}>

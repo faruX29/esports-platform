@@ -591,7 +591,7 @@ function FiltrePaneli({ acik, onKapat, sonucSayisi, yukleniyor, children }) {
           {children}
         </div>
         <div style={{ padding: '10px 16px calc(12px + env(safe-area-inset-bottom))', borderTop: '1px solid var(--line)' }}>
-          <button type="button" onClick={onKapat} style={{ width: '100%', height: 44, borderRadius: 999, border: 'none', background: FEXT.accent, color: '#fff', fontSize: 14, fontWeight: 800, cursor: 'pointer' }}>
+          <button type="button" onClick={onKapat} style={{ width: '100%', height: 44, borderRadius: 999, border: 'none', background: FEXT.accentDolgu, color: '#fff', fontSize: 14, fontWeight: 800, cursor: 'pointer' }}>
             {yukleniyor ? 'Yükleniyor…' : sonucSayisi == null ? 'Maçları göster' : `${sonucSayisi.toLocaleString('tr-TR')} maçı göster`}
           </button>
         </div>

@@ -107,8 +107,18 @@ class MatchSyncer:
                 cleaned = self.cleaner.clean_matches([raw])
                 if cleaned:
                     resolved.extend(cleaned)
-                    continue
-            self._force_finish_match(match_id)
+                # Temizlenemeyen yanıt (ör. TBD rakip) maçın bittiği anlamına gelmez → dokunma.
+                continue
+            durum = getattr(self.client, 'son_mac_durumu', None)
+            # Yalnız gerçek 404'te zorla bitir. 429/ağ hatası "maç yok" değil: Haziran 2026'da
+            # bir 429 patlamasında onlarca maç kazanansız "finished" yazıldı (10 Ara'da düzeltildi).
+            # Bırakılan maç sonraki koşuda yine sorulur; pg_cron canli.durum da 4 sa sonra
+            # "Ertelendi" yazıp yarım saatte bir sorar.
+            if durum == 404:
+                self._force_finish_match(match_id)
+            elif durum == 429:
+                logger.warning("⚠️  PandaScore sınırı (429) — kalan orphan maçlar sonraki koşuya")
+                break
 
         count = self._upsert_matches(resolved) if resolved else 0
         logger.info(f"✅ Resolved {count} finished match(es) — status+score updated from PandaScore")

@@ -25,7 +25,10 @@ export const FEXT = {
   // Marka aksanı (mor/magenta) — "feXt morluğu"
   accent:       '#C25CD0',   // solid: buton bg, aktif durum (alpha-suffix ile de kullanılır → sabit hex)
   accentText:   'var(--accent-fg)', // link/metin → tema-farkında (koyu: açık mor / aydınlık: derin magenta)
-  accentGrad:   'linear-gradient(135deg,#DF4888,#8B3AA0 55%,#6A297F)',
+  // Beyaz yazılı DÜĞME zemini (4,5:1). Pembe uç #DF4888 beyazla 3,9:1 kalıyordu → #C2347A
+  // (5,2:1); 10 Ara kurucu kararı. Logo/footer yazısı ve süs şeritleri eski #DF4888 gradyanını korur.
+  accentGrad:   'linear-gradient(135deg,#C2347A,#8B3AA0 55%,#6A297F)',
+  accentDolgu:  '#A43DB8',   // düz düğme zemini, beyaz yazı 5,3:1 (accent #C25CD0 beyazla 3,7:1)
   accentSoftBg: 'rgba(194,92,208,.12)',
   accentBorder: 'rgba(194,92,208,.40)',
   accentGlow:   'rgba(194,92,208,.15)',

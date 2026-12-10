@@ -7,6 +7,7 @@ import GoogleIcon from '../components/GoogleIcon'
 import { MessageCircle, MailCheck } from 'lucide-react'
 import { DISCORD_ENABLED, GOOGLE_ENABLED, TURNSTILE_ENABLED } from '../features'
 import { authErrorMessage, SIFRE_EN_AZ, SIFRE_KISA_MESAJ } from '../utils/authError'
+import { FEXT } from '../theme'
 
 export default function RegisterPage() {
   const navigate = useNavigate()
@@ -87,7 +88,7 @@ export default function RegisterPage() {
               <div style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid rgba(194,92,208,.35)', background: 'rgba(194,92,208,.08)', fontSize: 12.5, color: 'var(--text-2)', lineHeight: 1.55 }}>
                 Mail birkaç dakikada gelmezse <strong style={{ color: 'var(--text)' }}>Spam / Gereksiz</strong> klasörünü kontrol et. Bulursan <strong style={{ color: 'var(--text)' }}>“Spam değil”</strong> işaretle — sonraki maillerimiz doğrudan gelen kutuna düşer.
               </div>
-              <button onClick={() => navigate('/login')} style={{ border: 'none', borderRadius: 11, padding: '11px 12px', cursor: 'pointer', color: '#fff', fontWeight: 800, background: 'linear-gradient(135deg,#DF4888,#8B3AA0 55%,#6A297F)' }}>Giriş sayfasına git</button>
+              <button onClick={() => navigate('/login')} style={{ border: 'none', borderRadius: 11, padding: '11px 12px', cursor: 'pointer', color: '#fff', fontWeight: 800, background: FEXT.accentGrad }}>Giriş sayfasına git</button>
             </div>
           )}
 
@@ -120,7 +121,7 @@ export default function RegisterPage() {
             <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="E-posta" autoComplete="email" style={inputStyle} />
             <PasswordInput required minLength={SIFRE_EN_AZ} value={password} onChange={e => setPassword(e.target.value)} placeholder={`Şifre (en az ${SIFRE_EN_AZ} karakter)`} autoComplete="new-password" style={inputStyle} />
             <Turnstile ref={captchaRef} onVerify={setCaptchaToken} onExpire={() => setCaptchaToken('')} />
-            <button disabled={loading} style={{ marginTop: 4, border: 'none', borderRadius: 11, padding: '11px 12px', cursor: 'pointer', color: '#fff', fontWeight: 800, background: 'linear-gradient(135deg,#DF4888,#8B3AA0 55%,#6A297F)', opacity: loading ? 0.6 : 1 }}>{loading ? 'Kaydediliyor...' : 'Kayıt Ol'}</button>
+            <button disabled={loading} style={{ marginTop: 4, border: 'none', borderRadius: 11, padding: '11px 12px', cursor: 'pointer', color: '#fff', fontWeight: 800, background: FEXT.accentGrad, opacity: loading ? 0.6 : 1 }}>{loading ? 'Kaydediliyor...' : 'Kayıt Ol'}</button>
             {error && <div style={{ fontSize: 12, color: '#FF4655' }}>{error}</div>}
             {success && <div style={{ fontSize: 12, color: 'var(--success-fg)' }}>{success}</div>}
             {/* KVKK/gizlilik: kayıt anında yasal belgelere görünür bağlantı */}

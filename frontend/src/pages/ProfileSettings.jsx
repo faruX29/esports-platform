@@ -10,6 +10,7 @@ import Anahtar from '../components/Anahtar'
 import { UYGULAMA } from '../utils/platform'
 import { SIFRE_EN_AZ, SIFRE_KISA_MESAJ, authErrorMessage } from '../utils/authError'
 import { hataMetni } from '../utils/hataMetni'
+import { FEXT } from '../theme'
 
 // Takip ettiğim takımlar — listele, çıkar, ara & ekle. (Takipler follows tablosuna
 // UserContext üzerinden yazılır; oyun ataması bir sonraki yüklemede takımdan türetilir.)
@@ -173,7 +174,7 @@ function BildirimTercihleri() {
             Bildirim izni kapalı; aşağıdaki tercihler sen izin verene kadar işlemez.
             {izin === 'kapali' && <span style={{ display: 'block', fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>Telefonun izin penceresini artık göstermiyor; düğme bildirim ayarını açar.</span>}
           </span>
-          <button type="button" onClick={izniAc} disabled={mesgul} style={{ justifySelf: 'start', background: 'linear-gradient(135deg,#DF4888,#8B3AA0 55%,#6A297F)', color: '#fff', border: 'none', borderRadius: 10, padding: '9px 14px', fontWeight: 800, cursor: 'pointer', opacity: mesgul ? 0.6 : 1 }}>
+          <button type="button" onClick={izniAc} disabled={mesgul} style={{ justifySelf: 'start', background: FEXT.accentGrad, color: '#fff', border: 'none', borderRadius: 10, padding: '9px 14px', fontWeight: 800, cursor: 'pointer', opacity: mesgul ? 0.6 : 1 }}>
             {izin === 'kapali' ? 'Bildirim ayarını aç' : 'Bildirimlere izin ver'}
           </button>
         </div>
@@ -432,7 +433,7 @@ export default function ProfileSettings() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6 }}>
-            <button disabled={saving} style={{ background: 'linear-gradient(135deg,#DF4888,#8B3AA0 55%,#6A297F)', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 16px', fontWeight: 800, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>{saving ? 'Kaydediliyor...' : 'Kaydet'}</button>
+            <button disabled={saving} style={{ background: FEXT.accentGrad, color: '#fff', border: 'none', borderRadius: 10, padding: '10px 16px', fontWeight: 800, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>{saving ? 'Kaydediliyor...' : 'Kaydet'}</button>
             {msg && <span style={{ fontSize: 12, color: msg.startsWith('Hata') ? '#FF4655' : '#4ade80' }}>{msg}</span>}
           </div>
         </form>
@@ -446,7 +447,7 @@ export default function ProfileSettings() {
             <PasswordInput value={confirmPass} onChange={e => setConfirmPass(e.target.value)} placeholder="Yeni şifre (tekrar)" autoComplete="new-password" style={inputStyle} />
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button disabled={pwSaving || !newPass} style={{ background: newPass ? 'linear-gradient(135deg,#DF4888,#8B3AA0 55%,#6A297F)' : 'var(--surface)', color: newPass ? '#fff' : 'var(--text-3)', border: newPass ? 'none' : '1px solid var(--line-2)', borderRadius: 10, padding: '10px 16px', fontWeight: newPass ? 800 : 700, cursor: newPass ? 'pointer' : 'not-allowed', opacity: pwSaving ? 0.6 : 1, transition: 'background .18s ease, color .18s ease' }}>{pwSaving ? 'Güncelleniyor...' : 'Şifreyi Güncelle'}</button>
+            <button disabled={pwSaving || !newPass} style={{ background: newPass ? FEXT.accentGrad : 'var(--surface)', color: newPass ? '#fff' : 'var(--text-3)', border: newPass ? 'none' : '1px solid var(--line-2)', borderRadius: 10, padding: '10px 16px', fontWeight: newPass ? 800 : 700, cursor: newPass ? 'pointer' : 'not-allowed', opacity: pwSaving ? 0.6 : 1, transition: 'background .18s ease, color .18s ease' }}>{pwSaving ? 'Güncelleniyor...' : 'Şifreyi Güncelle'}</button>
             {pwMsg && <span style={{ fontSize: 12, color: pwMsg.startsWith('Hata') ? '#FF4655' : '#4ade80' }}>{pwMsg}</span>}
           </div>
         </form>

@@ -4,6 +4,7 @@ import { supabase, requestBrowserNotificationPermission } from '../supabaseClien
 import { useAuth } from './AuthContext'
 import BRANDING from '../branding.config'
 import { normalizeGameId } from '../utils/gameUtils'
+import { FEXT } from '../theme'
 
 // Takiplerin SAHİBİ (Faz 6, kurucu kararı 27 Ekim):
 //   • kayıtlı kullanıcı → follows (user.id)
@@ -674,7 +675,7 @@ function SaveFollowsPrompt({ storedOnServer, onClose, onBeforeLeave }) {
             type="button"
             onClick={() => go('/register')}
             style={{
-              background: 'linear-gradient(135deg,#DF4888,#8B3AA0 55%,#6A297F)', color: '#fff', border: 'none',
+              background: FEXT.accentGrad, color: '#fff', border: 'none',
               borderRadius: 11, padding: '11px 14px', fontWeight: 800, fontSize: 13.5, cursor: 'pointer',
             }}
           >
@@ -749,7 +750,7 @@ function FollowAuthPrompt({ onClose }) {
             type="button"
             onClick={() => go('/register')}
             style={{
-              background: 'linear-gradient(135deg,#DF4888,#8B3AA0 55%,#6A297F)', color: '#fff', border: 'none',
+              background: FEXT.accentGrad, color: '#fff', border: 'none',
               borderRadius: 11, padding: '11px 14px', fontWeight: 800, fontSize: 13.5, cursor: 'pointer',
             }}
           >

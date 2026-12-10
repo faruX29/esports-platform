@@ -1,7 +1,7 @@
 # Yalnız Edge Function ayarları. Dağıtım:
 #   supabase functions deploy <ad> --project-ref owepdnaivhrpadapbtxb --use-api
 # Fonksiyonlar kimliği kendisi doğrular (delete-account: auth.getUser,
-# send-push ve gorsel-yedek: x-cron-secret); ağ geçidi doğrulaması kapalı.
+# send-push, gorsel-yedek ve paylasim-karti: x-cron-secret); ağ geçidi doğrulaması kapalı.
 project_id = "owepdnaivhrpadapbtxb"
 
 [functions.delete-account]
@@ -14,4 +14,7 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.giris]
+verify_jwt = false
+
+[functions.paylasim-karti]
 verify_jwt = false

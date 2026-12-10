@@ -66,11 +66,6 @@ function esc(s) {
     .replace(/"/g, '&quot;')
 }
 
-function scoreFromHero(hero) {
-  const m = String(hero || '').match(/(\d+)\s*[-:]\s*(\d+)/)
-  return m ? `${m[1]} - ${m[2]}` : ''
-}
-
 function parseNewsRef(slug) {
   const s = String(slug || '')
   const tr = s.match(/transfer_([0-9a-fA-F-]{36})/)
@@ -171,28 +166,20 @@ function bulunamadiHtml(origin) {
 </head><body><h1>Sayfa bulunamadı</h1><p>Aradığınız sayfa yok ya da kaldırıldı.</p>${siteNavHtml(origin)}</body></html>`
 }
 
-// Dinamik OG kartı üretimi (@vercel/og) kart başına ~1.7sn SAF CPU harcıyor ve
-// her maçın kendine ait bir kart URL'i var (~15.6k maç). Sosyal medyada gerçekte
-// paylaşılan şeyler haberler ve yakın tarihli/yaklaşan maçlar; aylar önceki bir
-// maçı kimse paylaşmıyor. Bu yüzden eski maçlarda statik marka kartına düşüyoruz
-// → CDN'den servis, 0 CPU. (Vercel Fluid Active CPU bütçesi: ücretsiz 4sa/ay.)
-const OG_FRESH_DAYS = 7
 const STATIC_OG = '/og-default.jpg'
 
-function isShareableMatch(scheduledAt) {
-  if (!scheduledAt) return false           // tarihsiz maç → statik
-  const t = Date.parse(scheduledAt)
-  if (Number.isNaN(t)) return false
-  return t >= Date.now() - OG_FRESH_DAYS * 86400000  // son 7 gün + tüm gelecek
-}
-
-// Dinamik kart üreticisi (`@vercel/og`, kart başına ~1,7 sn CPU) Cloudflare'e
-// taşınmadı: ücretsiz planda istek başına 10 ms CPU sınırı var. Şimdilik herkes
-// statik marka kartını alır; çağrı yerleri parametreleri hâlâ veriyor, kart
-// üretimi geri gelirse (ör. GitHub Actions'ta önceden üretip Storage'a koymak)
-// yalnız bu fonksiyon değişir. Eski /api/og linkleri `_redirects`'te statik karta.
-async function ogImageUrl(origin) {
-  return `${origin}${STATIC_OG}`
+// Maç/haber paylaşım kartı (og:image). Eskiden `@vercel/og` istek anında çiziyordu
+// (~1,7 sn CPU); Cloudflare'de istek başına 10 ms var → kart GitHub Actions'ta önceden
+// çizilir (social/kart.py: son 7 günün haberleri + dizine açık yakın maçlar), Storage
+// `paylasim` kovasına konur, adresi `kart_url` sütununda (backend/sql/paylasim_karti.sql).
+// Kart yoksa (eski kayıt, çizim düştü) ya da adres o kovadan değilse statik marka kartı.
+// Eski /api/og linkleri `_redirects`'te statik karta.
+function kartGorseli(kartUrl, origin) {
+  const sb = String(ENV.VITE_SUPABASE_URL || '').replace(/\/+$/, '')
+  const kok = `${sb}/storage/v1/object/public/paylasim/`
+  return sb && typeof kartUrl === 'string' && kartUrl.startsWith(kok) && kartUrl.length > kok.length
+    ? kartUrl
+    : `${origin}${STATIC_OG}`
 }
 
 // PandaScore turnuva adları PARÇALI gelir: lig ("VCT") + etkinlik
@@ -289,7 +276,7 @@ function htmlDoc({ title, desc, url, img, type = 'article', jsonLd = null, body 
   // Dizine açık sayfada büyük görsel izni: Google Discover'ın şartı (görsel ≥1200px,
   // og 1200x630). Yoksa Google küçük önizleme gösterir ve Discover'a pek girmez.
   const robotsTag = `<meta name="robots" content="${esc(robots || 'max-image-preview:large')}"/>\n`
-  // Görsel şimdilik hep statik marka kartı (og-default.jpg) → alt metni de marka tanımı.
+  // Alt metin verilmezse görsel statik marka kartıdır (og-default.jpg) → marka tanımı.
   const alt = esc(imgAlt || 'feXt — VALORANT, CS2 ve LoL espor maçları, skorlar ve Fextopus tahminleri')
   const imgTags = i ? `<meta property="og:image" content="${i}"/>
 <meta property="og:image:width" content="1200"/>
@@ -360,7 +347,7 @@ function macDizinDisi(row) {
 async function buildForMatch(id, origin, url) {
   const sel =
     'team_a_score,team_b_score,scheduled_at,status,prediction_team_a,prediction_team_b,' +
-    'team_a_id,team_b_id,tournament_id,' +
+    'team_a_id,team_b_id,tournament_id,kart_url,' +
     'team_a:teams!matches_team_a_id_fkey(name,logo_url,country_code),' +
     'team_b:teams!matches_team_b_id_fkey(name,logo_url,country_code),' +
     'tournament:tournaments(name,tier,league_name,event_name,display_name),game:games(slug,name)'
@@ -371,12 +358,7 @@ async function buildForMatch(id, origin, url) {
   const gm = gameMeta(row.game?.slug)
   const score = (row.team_a_score != null && row.team_b_score != null) ? `${row.team_a_score} - ${row.team_b_score}` : ''
   const p = predHook(row.prediction_team_a, row.prediction_team_b, a, b)
-  const img = isShareableMatch(row.scheduled_at)
-    ? await ogImageUrl(origin, {
-        a, b, la: row.team_a?.logo_url, lb: row.team_b?.logo_url,
-        s: score, g: gm.label, t: row.tournament?.tier, tn: row.tournament?.name, p, c: gm.accent,
-      })
-    : `${origin}${STATIC_OG}`
+  const img = kartGorseli(row.kart_url, origin)
   // ---- Başlık / açıklama / gövde ----------------------------------------
   // ÖLÇÜLDÜ (12 Eylül 2026): maç sayfaları Googlebot'a 36-56 KELİME
   // dönüyördu (gövde = varsayılan `<h1>+<p>+<a>`), 12 örneğin 5'inde açıklama
@@ -450,7 +432,8 @@ async function buildForMatch(id, origin, url) {
     row.tournament_id && turAd ? [turAd, `/tournament/${row.tournament_id}`] : [],
     [`${a} vs ${b}`, `/match/${id}`],
   ])
-  return htmlDoc({ title, desc, url, img, jsonLd: [jsonLd, yol], body, robots: macDizinDisi(row) ? 'noindex, follow' : '' })
+  const imgAlt = img.endsWith(STATIC_OG) ? '' : `${title} — maç kartı`
+  return htmlDoc({ title, desc, url, img, imgAlt, jsonLd: [jsonLd, yol], body, robots: macDizinDisi(row) ? 'noindex, follow' : '' })
 }
 
 // Haberde Türk takımı var mı: maçta takım ID'leri, transferde ekler'deki ID'ler,
@@ -475,7 +458,7 @@ async function turkHaberiMi(ref, row) {
 }
 
 async function buildForNews(ref, origin, url) {
-  const sel = `${NEWS_LINK_SEL},summary,hero_score,game_slug,tier,tournament_name,team_a_name,team_b_name,team_a_logo,team_b_logo,created_at,ekler,variant`
+  const sel = `${NEWS_LINK_SEL},summary,tier,team_a_name,team_b_name,hero_score,tournament_name,created_at,ekler,variant,kart_url`
   let query
   if (ref.type === 'transfer' || ref.type === 'haftalik') {
     query = `news_articles?id=eq.${encodeURIComponent(ref.id)}&select=${encodeURIComponent(sel)}&limit=1`
@@ -512,20 +495,8 @@ async function buildForNews(ref, origin, url) {
   // eski adres de 200 + kendine canonical dönüyordu, GSC'de "Google farklı standart seçti".
   const guncelYol = newsPath(row)
   if (guncelYol && SITE_ORIGIN + guncelYol !== url) return { kaliciYonlendir: guncelYol }
-  const gm = gameMeta(row.game_slug)
-  // Maçlardaki OG_FRESH_DAYS kuralı haberlere de (22 Eyl). Haberde tarih sınırı
-  // YOKTU: 1.300+ haberin her biri bot geldiğinde ~1,7 sn CPU'luk kart üretiyordu
-  // ve Vercel Fluid Active CPU ücretsiz kotası (4 sa/ay) 22 Eylül'de %75'e dayandı.
-  // Eski haber paylaşılmıyor → statik marka kartı, CDN'den, 0 CPU.
-  // Haftalık özette takım yok → takım kartı boş çıkardı; statik marka kartı.
-  const img = ref.type !== 'haftalik' && isShareableMatch(row.created_at)
-    ? await ogImageUrl(origin, {
-        a: row.team_a_name, b: row.team_b_name, la: row.team_a_logo, lb: row.team_b_logo,
-        // Transferin seviyesi yok (ETL sabit 'C' yazar) → kartta "Tier C" rozeti çıkmasın
-        s: scoreFromHero(row.hero_score), g: gm.label, t: ref.type === 'transfer' ? '' : row.tier,
-        tn: row.tournament_name, c: gm.accent,
-      })
-    : `${origin}${STATIC_OG}`
+  // Kart yalnız son 7 günün haberine çizilir (kartGorseli); eskisi statik marka kartı.
+  const img = kartGorseli(row.kart_url, origin)
   // Özet boşsa açıklama boş kalmasın (boş meta description = Google kendi parçasını seçer)
   const desc = row.summary || row.title || 'feXt espor haberi'
   // Google "Article" zengin sonucu: image ve datePublished önerilen alanlar (eskiden yoktu).
@@ -579,6 +550,7 @@ async function buildForNews(ref, origin, url) {
   const body = `<h1>${esc(row.title || 'feXt')}</h1><p>${esc(row.summary || '')}</p>` +
     (linkItems.length ? `<h2>İlgili Sayfalar</h2><ul>${linkItems.map(l => `<li>${l}</li>`).join('')}</ul>` : '')
   return htmlDoc({ title: row.title || 'feXt', desc, url, img, jsonLd: [jsonLd, yol], body,
+    imgAlt: img.endsWith(STATIC_OG) ? '' : row.title || '',
     robots: haberDizinDisi(ref, row, turk) ? 'noindex, follow' : '' })
 }
 

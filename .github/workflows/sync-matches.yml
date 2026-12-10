@@ -108,6 +108,20 @@ jobs:
         # haber NOT EXISTS ile engelli.
         run: python run.py --generate-news --news-hours 36
 
+      # Paylasim kartlari (og:image, social/kart.py): son 7 gunun haberleri + dizine acik
+      # yakin maclar; skor/durum/tahmin/baslik degisince yeniden cizilir. Haber adimi
+      # dusse de kossun (yeni maclarin karti). Kart yoksa bot HTML'i og-default.jpg verir.
+      # Yukleme Edge Function paylasim-karti ile (servis anahtari GitHub'da yok).
+      - name: Paylasim kartlari
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        working-directory: social
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          pip install pillow==12.3.0
+          python kart.py
+
       # ── Dead-man's switch (Gemini #54, 2026-08-28) ────────────────────────
       # Liquipedia hattı 8+ gün sessizce ölü kaldı. Sebep: koşular zaman
       # aşımından "cancelled" bitiyordu; GitHub'ın varsayılan hata e-postası ise

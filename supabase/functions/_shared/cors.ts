@@ -1,9 +1,10 @@
 // Tarayıcıdan çağrılan fonksiyonlar için CORS. Yalnız bilinen kökenler:
-// site, yerel geliştirme ve Capacitor uygulaması (Android https://localhost,
-// iOS capacitor://localhost).
+// site, yerel geliştirme ve Capacitor uygulaması (Android https://app.fextesports.com;
+// varsayılan https://localhost ve iOS capacitor://localhost).
 const IZINLI = new Set([
   'https://fextesports.com',
   'https://www.fextesports.com',
+  'https://app.fextesports.com', // Capacitor server.hostname (androidScheme https)
   'http://localhost:5173',
   'http://localhost:4173',
   'https://localhost',

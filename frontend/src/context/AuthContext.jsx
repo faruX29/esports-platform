@@ -287,21 +287,30 @@ export function AuthProvider({ children }) {
 	}
 
 	async function signIn({ identifier, email, password, captchaToken }) {
-		// identifier: e-posta VEYA kullanıcı adı olabilir. E-posta değilse (@ yoksa)
-		// email_for_login RPC'si şifreyi doğrular ve yalnız doğruysa e-postayı döner;
-		// asıl giriş yine signInWithPassword (Turnstile + Supabase sınırı). [[auth-onboarding]]
-		let loginEmail = String(identifier ?? email ?? '').trim()
-		if (loginEmail && !loginEmail.includes('@') && password) {
-			const { data: resolved, error: rpcError } = await supabase.rpc('email_for_login', { identifier: loginEmail, password })
-			if (rpcError) console.warn('email_for_login:', rpcError.message)
-			// Kullanıcı adı yok, şifre yanlış ya da deneme sınırı: hepsi aynı genel hata.
-			if (!resolved) throw new Error('Invalid login credentials')
-			loginEmail = resolved
+		// identifier: e-posta VEYA kullanıcı adı. Giriş sunucuda (supabase/functions/giris):
+		// kullanıcı adı → e-posta orada çözülür ve tarayıcıya dönmez, Turnstile orada doğrulanır,
+		// sınırlar orada sayılır. Fonksiyon yalnız oturum anahtarlarını döner. [[auth-onboarding]]
+		const { data: yanit, error: fnHata } = await supabase.functions.invoke('giris', {
+			body: { kimlik: String(identifier ?? email ?? '').trim(), sifre: password, captcha: captchaToken ?? '' },
+		})
+		if (fnHata) {
+			let kod = ''
+			try { kod = (await fnHata.context?.json())?.hata ?? '' } catch { /* gövdesiz yanıt */ }
+			// Kodlar authErrorMessage'ın tanıdığı metinlere çevrilir (Türkçe mesaj orada).
+			const metin = {
+				gecersiz: 'Invalid login credentials',
+				eksik: 'Invalid login credentials',
+				captcha: 'captcha verification failed',
+				eposta_onaysiz: 'Email not confirmed',
+				cok_deneme: 'Too many requests',
+			}[kod]
+			if (metin) throw Object.assign(new Error(metin), kod === 'cok_deneme' ? { status: 429 } : {})
+			if (!kod) throw new Error(fnHata.name === 'FunctionsFetchError' ? 'Failed to fetch' : 'giris')
+			throw Object.assign(new Error(`giris: ${kod}`), { status: 500 })
 		}
-		const { data, error } = await supabase.auth.signInWithPassword({
-			email: loginEmail,
-			password,
-			...(captchaToken ? { options: { captchaToken } } : {}),
+		const { data, error } = await supabase.auth.setSession({
+			access_token: yanit.access_token,
+			refresh_token: yanit.refresh_token,
 		})
 		if (error) throw error
 		if (data.user) refreshProfile(data.user, { force: true })

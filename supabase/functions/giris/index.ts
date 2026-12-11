@@ -46,6 +46,13 @@ function istemciIp(req: Request): string {
   return (req.headers.get('sb-forwarded-for') ?? '').split(',')[0].trim()
 }
 
+// Token'ın üretildiği alan adı. Uygulama app.fextesports.com'dan açılır.
+// Yerel test için geçici: `supabase secrets set GIRIS_EK_HOST=localhost` (bitince unset).
+function izinliHost(): Set<string> {
+  const ek = (Deno.env.get('GIRIS_EK_HOST') ?? '').split(',').map((h) => h.trim()).filter(Boolean)
+  return new Set(['fextesports.com', 'www.fextesports.com', 'app.fextesports.com', ...ek])
+}
+
 async function captchaGecerli(token: string, ip: string): Promise<boolean> {
   const gizli = Deno.env.get('TURNSTILE_SECRET_KEY')
   if (!gizli || !token) return false
@@ -57,7 +64,13 @@ async function captchaGecerli(token: string, ip: string): Promise<boolean> {
     const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form })
     const d = await r.json()
     if (!d.success) console.warn('giris captcha:', JSON.stringify(d['error-codes'] ?? []))
-    return d.success === true
+    if (d.success !== true) return false
+    // Widget'ta localhost da kayıtlı (yerel geliştirme): o token canlıda işe yaramasın.
+    if (!izinliHost().has(String(d.hostname ?? ''))) {
+      console.warn('giris captcha hostname:', String(d.hostname ?? '').slice(0, 60))
+      return false
+    }
+    return true
   } catch (e) {
     console.error('giris captcha isteği:', (e as Error).message)
     return false

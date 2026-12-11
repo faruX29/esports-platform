@@ -305,6 +305,30 @@ UC_DURUMLAR = [
  ('surpriz_ef', "FURIA'nın 2-1'lik zaferi.", True),
  ('surpriz_ef', "FURIA maçı 2-1 kazandı.", True),
  ('lol_dar', "Gen.G'nin 3-2'lik galibiyeti.", True),
+ # Gerçek haber kalıpları (11 Ara, 30 günlük geriye dönük denetimde yanlış alarm verenler; adlar
+ # senaryolara uyarlandı). Fextopus yüzdesi: özne virgülden önce, "rakibine", "favorisi olarak".
+ ('surpriz_ef', "FURIA, %69 Fextopus favorisi olarak çıktığı maçta Eternal Fire'a 1-2 yenildi.", False),
+ ('surpriz_ef', "Fextopus'un %69 favori gösterdiği rakibine karşı Eternal Fire 2-1 kazandı.", False),
+ ('surpriz_ef', "FURIA, Fextopus'un %69 favorisi olmasına rağmen Eternal Fire'a kaybetti.", False),
+ ('surpriz_ef', "Eternal Fire, Fextopus'un %31 tahminine karşın FURIA'yı yendi.", False),
+ ('surpriz_ef', "Eternal Fire, %31'lik Fextopus tahminine rağmen FURIA karşısında iki harita kazandı.", False),
+ ('favori_vit', "Fextopus'un %74 favorisi olan Vitality, bu galibiyetle yoluna devam etti.", False),
+ ('favori_vit', "Vitality, Fextopus'un %74'lük favorisi olarak MOUZ'u mağlup etti.", False),
+ ('surpriz_ef', "Fextopus'un %31 favorisi olan FURIA, Eternal Fire'a 1-2 yenildi.", True),
+ ('surpriz_ef', "Fextopus'un %69 favori gösterdiği Eternal Fire, FURIA'yı 2-1 yendi.", True),
+ ('favori_vit', "Fextopus, MOUZ'u %74 oranla maçın favorisi olarak görüyordu.", True),
+ # Seri biçimi oynanan harita sayısı değildir (2-0 biten Bo3 "üç haritalık")
+ ('favori_vit', "Üç harita üzerinden oynanan seri, Vitality'nin iki haritada üstünlük kurmasıyla erken bitti.", False),
+ ('lol_dar', "T1, beş haritalık seride Gen.G'yi geçti.", False),
+ ('lol_dar', "T1, üç haritalık seride Gen.G'yi geçti.", True),
+ ('favori_vit', "Seri üç haritada sona erdi.", True),
+ ('surpriz_ef', "Maç tek haritalık farkla sonuçlandı.", False),
+ ('favori_vit', "Maç tek haritalık farkla sonuçlandı.", True),
+ # Turnuva kaydı cümlesi maçın galibini söylemez
+ ('surpriz_ef', "Bu sonuçla FURIA'nın turnuva kaydı 2 galibiyet, 2 mağlubiyet oldu.", False),
+ ('surpriz_ef', "FURIA'nın turnuva genelindeki 2 galibiyet ve 2 mağlubiyetlik gidişatı sürdü.", False),
+ # "favorisini": favori nesnedir (rakip)
+ ('surpriz_ef', "Eternal Fire, Fextopus'un favorisini 2-1 yendi.", False),
 ]
 
 

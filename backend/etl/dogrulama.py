@@ -242,7 +242,8 @@ _ELENME_RE = re.compile(r"\belen(di|erek|mesi|en|miş)\b|veda et|tur atla|bir ü
 _SAMPIYON_RE = re.compile(r"şampiyon|kupayı|kupaya uzan|zirveye yerleşti")
 _FAVORI_RE = re.compile(r"favori")
 _FAVORI_KARSI_RE = re.compile(r"değil|rağmen|karşı|yenen|deviren|mağlup eden|geride bırakan|kaybetti|yenildi|"
-                              r"karşısında|alt eden|devirdi")
+                              r"karşısında|alt eden|devirdi|"
+                              r"favorisin[ie]|favorisiyle")   # "X, Fextopus'un favorisini yendi": favori rakip
 _TRANSFER_NEDEN_RE = re.compile(r"serbest bırak|yedeğe al|yedek kulübe|emekli|bonservis|bedel|milyon|"
                                 r"sözleşme(?:si)? (?:sona|bitti|feshed|uzat)|anlaş(?:tı|ma sağla)|imza")
 _OYUN_ESKI_RE = re.compile(r"\bCS\s?:?\s?GO\b|\bCS-GO\b", re.IGNORECASE)
@@ -268,6 +269,34 @@ def _alanlar(makale: dict) -> list[tuple[str, str]]:
 
 def _gecen_takimlar(cumle: str, takimlar: Iterable[str]) -> list[str]:
     return [t for t in takimlar if t and re.search(r'(?<![\w])' + re.escape(t) + r'(?![\w])', cumle)]
+
+
+_YUZDE_ALT = r"(?:%\s?(\d{1,3})|yüzde\s+(\d{1,3}))"
+# Ad + (ek) + (için) + yüzde: "FURIA'ya %31", "Spirit'i %78", "G2 için %24", "Team Heretics %62"
+_AD_EKI = r"(?:['’]?(?:n?[ıiuü]n|y?[ıiuü]|y?[ae]|n[ae]))?(?:\s+için)?\s*:?\s*"
+# Yüzde + favori öbeği + ad. Sıfat cümleciği ("favori gösterdiği FURIA'yı") adı her halde niteler;
+# "favorisi X" yalnız yalın X'te (ekli X nesnedir: "%65 favorisi Legacy'yi yendi" belirsiz).
+# "favorisi olarak X'i" bağ DEĞİL: özne favoridir ("G2, %65 favorisi olarak Legacy'yi yendi").
+_FAV_ONCE = r"(?:['’]?l[ıiuü]k)?\s+(?:(?:oranla|oranında|ihtimalle|şansla)\s+)?"
+_FAV_SIFAT = r"(?:favori(?:si)?\s+(?:gösterdiği|gösterilen|olan)|favorisi\s+olan)\s+"
+
+
+def _yuzde_baglari(cumle: str, takimlar: Iterable[str]) -> list[tuple[str, int]]:
+    """Cümlede açık dil bağıyla bir takıma bağlanan Fextopus yüzdeleri: [(takım, yüzde)]."""
+    out = []
+    for t in takimlar:
+        if not t:
+            continue
+        ad = re.escape(t)
+        desenler = (
+            r"(?<![\w])" + ad + _AD_EKI + _YUZDE_ALT,
+            _YUZDE_ALT + _FAV_ONCE + _FAV_SIFAT + ad + r"(?![\w])",
+            _YUZDE_ALT + _FAV_ONCE + r"favorisi\s+" + ad + r"(?![\w'’])",
+        )
+        for d in desenler:
+            for m in re.finditer(d, cumle):
+                out.append((t, int(m.group(1) or m.group(2))))
+    return out
 
 
 def _seri_uzunlugu(form: list[str], sonuc: str) -> int:
@@ -345,7 +374,11 @@ def denetle(makale: dict, o: Olgular, bilinen_takimlar: Iterable[str] = ()) -> l
                                  cumle)
                 beklenti = re.search(r"serisi|bekle|öngör|tahmin|favori|şans|umu|olası|ihtimal|-?(?:ar|er|ır|ir)sa\b|"
                                      r"önceki|geçen|son \d|daha önce", k)
-                if not beklenti and (ek or (fiil and not re.search(r"kaybet|yenil|mağlup", k))):
+                # Turnuva kaydı ("kaydı 0 galibiyet, 2 mağlubiyet", "2 galibiyet, 1 mağlubiyetlik
+                # kayıtlarını") maçın galibini söylemez.
+                kayit = re.search(r"kayıt|kaydı|galibiyet-mağlubiyet|"
+                                  r"\b(?:\d+|sıfır|bir|iki|üç|dört|beş)\s+(?:galibiyet|zafer)", k)
+                if not beklenti and not kayit and(ek or (fiil and not re.search(r"kaybet|yenil|mağlup", k))):
                     skorlu = any(tuple(sorted((int(x.group(1) or x.group(3)), int(x.group(2) or x.group(4))),
                                               reverse=True)) == o.ana_skor for x in _SKOR_RE.finditer(takimsiz))
                     ekle('galip', (ek or fiil).group(0), f'maçı {o.galip} kazandı, {o.maglup} değil',
@@ -370,6 +403,19 @@ def denetle(makale: dict, o: Olgular, bilinen_takimlar: Iterable[str] = ()) -> l
                     n = _sayi(m.group(1))
                     if re.match(r"\w*\s+(?:bile|dahi)", cumle[m.end():]):
                         continue
+                    # Fark ("tek haritalık farkla"): skor farkına eşit olmalı
+                    if re.match(r"l[ıiuü]k\s+fark", cumle[m.end():]):
+                        if n is not None and o.ana_skor and n != o.ana_skor[0] - o.ana_skor[1]:
+                            ekle('harita', m.group(0), f'skor {o.ana_skor[0]}-{o.ana_skor[1]}: fark '
+                                 f'{o.ana_skor[0] - o.ana_skor[1]} harita', alan=alan)
+                        continue
+                    # Seri biçimi ("üç harita üzerinden oynanacak", "beş haritalık seride"): 2-0 biten
+                    # Bo3 da "üç haritalık"tır; yalnız biçim oynanandan küçükse çelişki.
+                    if re.match(r"(?:l[ıiuü]k\b|\s+üzerinden)", cumle[m.end():]):
+                        if n is not None and n < o.harita:
+                            ekle('harita', m.group(0), f'{o.harita} harita oynandı, seri {n} haritalık olamaz',
+                                 alan=alan)
+                        continue
                     if n is not None and n != o.harita and not (o.ana_skor and n in o.ana_skor):
                         ekle('harita', m.group(0), f'notta harita sayısı {o.harita}', alan=alan)
                 for m in _HARITA_SIRA_RE.finditer(cumle):
@@ -389,15 +435,14 @@ def denetle(makale: dict, o: Olgular, bilinen_takimlar: Iterable[str] = ()) -> l
                 else:
                     ekle('yuzde', m.group(0), f'notta böyle bir oran yok (notta: {sorted(o.yuzdeler)})', alan=alan)
 
-            # Fextopus yüzdesi doğru takıma mı yazılmış ("FURIA'ya %31")
+            # Fextopus yüzdesi doğru takıma mı yazılmış ("FURIA'ya %31"). Yüzde yalnız açık dil
+            # bağıyla takıma bağlanır (_yuzde_baglari); bağ yoksa yorum yapılmaz. Eski kural cümleyi
+            # virgülden bölüp parçadaki tek takıma yazıyordu: Türkçede özne virgülden önce geldiği
+            # için ("G2, %65 favorisi olarak Legacy'yi yendi") gerçek haberlerde hep yanlış alarmdı.
             if len(o.tahmin) == 2 and len(set(o.tahmin.values())) == 2:
-                for parca in re.split(r',|;|\bve\b|\bama\b|\bise\b', turnuvasiz):
-                    takim = _gecen_takimlar(parca, o.tahmin.keys())
-                    yuzde = [int(x or y) for x, y in _YUZDE_RE.findall(parca)]
-                    yuzde = [p for p in yuzde if p in o.tahmin.values()]
-                    if len(takim) == 1 and len(yuzde) == 1 and o.tahmin[takim[0]] != yuzde[0]:
-                        ekle('yuzde_takim', f'%{yuzde[0]}', f'Fextopus {takim[0]} için %{o.tahmin[takim[0]]} verdi',
-                             alan=alan)
+                for takim, p in _yuzde_baglari(turnuvasiz, o.tahmin.keys()):
+                    if p in o.tahmin.values() and o.tahmin[takim] != p:
+                        ekle('yuzde_takim', f'%{p}', f'Fextopus {takim} için %{o.tahmin[takim]} verdi', alan=alan)
 
             # K/D/A ve tek istatistik
             for m in _KDA_RE.finditer(cumle):

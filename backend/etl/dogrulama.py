@@ -250,6 +250,8 @@ _MAC_FIILI_RE = re.compile(r"yendi|yenerek|kazand|geçti|mağlup|galip|seriyi|se
 _KAYIT_RE = re.compile(r"kayıt|kaydı|kaydını|puan durumu|tablo|\bG-|grubu|grupta|lider|ikinci oldu|sırada")
 _YAZI_SKOR_RE = re.compile(r"\b(iki|üç)\s*(?:-\s*)?(?:ye|e|ya|a)?\s+(sıfır|bir|iki)\b(?=[^.]*?(?:sona|bitti|bitir|kazan|yen|skor|seri|galip))")
 _TEMIZ_RE = re.compile(r"tek (?:bir )?harita (?:bile|dahi) (?:verme|kaybetme|bırakma)|hiç harita (?:verme|kaybetme)|harita kaybetmeden|temiz bir galibiyet")
+_GALIBIYET_ISIM_RE = re.compile(r"\b(galibiyet|zafer|kazandığı|kazanması|üstünlüğü)")
+_HARITA_DUZEYI_RE = re.compile(r"harita|raund|round|map\b|tabanca|pistol")
 _KAZANDI_RE = re.compile(r"kazandı|yendi|mağlup etti|galip geldi|zafer(?:i|ini)? (?:aldı|kazandı)|geçti")
 
 
@@ -332,6 +334,22 @@ def denetle(makale: dict, o: Olgular, bilinen_takimlar: Iterable[str] = ()) -> l
                         and not mac_cumlesi:
                     g_, m_ = o.kayitlar[anilan[0]]
                     ekle('skor_sirasi', ifade, f'{anilan[0]} kaydı {g_}-{m_} (galibiyet-mağlubiyet)', alan=alan)
+
+            # Galip yanlış takım: "FURIA'nın 2-1'lik galibiyeti" (FURIA kaybetti). Yalnız mağlup
+            # anılıyorsa ve cümle harita/raund düzeyinde değilse. Maçın skoru da geçiyorsa kesin.
+            if o.tur == 'ozet' and o.galip and o.maglup and _gecen_takimlar(cumle, o.takimlar) == [o.maglup] \
+                    and not _HARITA_DUZEYI_RE.search(k):
+                ek = re.search(re.escape(o.maglup) + r"['’]?(?:n?[ıiuü]n)\b[^.]{0,40}?" + _GALIBIYET_ISIM_RE.pattern,
+                               cumle)
+                fiil = re.search(re.escape(o.maglup) + r"\b[^.]{0,40}?\b(kazandı|galip geldi|zafer(?:i|ini)? aldı)",
+                                 cumle)
+                beklenti = re.search(r"serisi|bekle|öngör|tahmin|favori|şans|umu|olası|ihtimal|-?(?:ar|er|ır|ir)sa\b|"
+                                     r"önceki|geçen|son \d|daha önce", k)
+                if not beklenti and (ek or (fiil and not re.search(r"kaybet|yenil|mağlup", k))):
+                    skorlu = any(tuple(sorted((int(x.group(1) or x.group(3)), int(x.group(2) or x.group(4))),
+                                              reverse=True)) == o.ana_skor for x in _SKOR_RE.finditer(takimsiz))
+                    ekle('galip', (ek or fiil).group(0), f'maçı {o.galip} kazandı, {o.maglup} değil',
+                         'kesin' if skorlu else 'supheli', alan)
 
             # Yazıyla skor ("iki sıfır", "ikiye bir")
             for m in _YAZI_SKOR_RE.finditer(k):

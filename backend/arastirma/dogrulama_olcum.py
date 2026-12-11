@@ -274,6 +274,59 @@ MUTASYONLAR = [
 ]
 
 
+# ── Türkçe uç durumlar: (senaryo, eklenen cümle, hata mı?) ────────────────────
+# Ekli adlar, kesmesiz yazım, "2:1" / "2–1", büyük harf, yazıyla skor, yanlış galip.
+UC_DURUMLAR = [
+ ('surpriz_ef', "Eternal Fire, FURIA'yı 2:1 yendi.", False),
+ ('surpriz_ef', "Eternal Fire, FURIA'yı 1:2 yendi.", True),
+ ('surpriz_ef', "Eternal Fire, FURIA'yı 2–1 yendi.", False),
+ ('surpriz_ef', "Eternal Fire, FURIA'yı 2–0 yendi.", True),
+ ('surpriz_ef', "Eternal Fire, FURIA'yı 2 - 0 yendi.", True),
+ ('surpriz_ef', "Eternal Fire FURIAyı 2-0 yendi.", True),
+ ('surpriz_ef', "ETERNAL FIRE, FURIA'YI 2-0 YENDİ", True),
+ ('surpriz_ef', "Eternal Fire seriyi ikiye bir kazandı.", False),
+ ('surpriz_ef', "Eternal Fire seriyi ikiye sıfır kazandı.", True),
+ ('surpriz_ef', "FURIA, Eternal Fire'a 1-2 yenildi.", False),
+ ('surpriz_ef', "FURIA, Eternal Fire'a 0-2 yenildi.", True),
+ ('surpriz_ef', "FURIA'nın 2-1'lik galibiyeti şaşırttı.", True),
+ ('surpriz_ef', "Eternal Fire'ın 2-1'lik galibiyeti şaşırttı.", False),
+ ('favori_vit', "Vitality MOUZ'u 2-1 yendi.", True),
+ ('favori_vit', "Vitality'nin 2-0'lık zaferi.", False),
+ ('lol_dar', "T1'in 3-2'lik zaferi.", False),
+ ('lol_dar', "T1'in 3-1'lik zaferi.", True),
+ ('lol_dar', "Gen.G'ye karşı T1 3-1 kazandı.", True),
+ ('lol_dar', "Gen.G'ye karşı T1 3-2 kazandı.", False),
+ ('lol_dar', "Seri üçe iki bitti.", False),
+ ('lol_dar', "Seri üçe bir bitti.", True),
+ ('surpriz_ef', "FURIA ilk haritayı kazandı.", False),
+ ('surpriz_ef', "FURIA'nın galibiyet serisi sona erdi.", False),
+ ('surpriz_ef', "FURIA'nın kazanması bekleniyordu.", False),
+ ('surpriz_ef', "Fextopus FURIA'nın zaferini öngörmüştü.", False),
+ ('surpriz_ef', "FURIA'nın 2-1'lik zaferi.", True),
+ ('surpriz_ef', "FURIA maçı 2-1 kazandı.", True),
+ ('lol_dar', "Gen.G'nin 3-2'lik galibiyeti.", True),
+]
+
+
+def uc_durumlar(ayrinti=False):
+    senaryo = {a: (n, h) for a, n, h in SENARYOLAR}
+    kacan = yanlis = 0
+    for sad, cumle, hata in UC_DURUMLAR:
+        notu, haber = senaryo[sad]
+        o = bilgi_notunu_ayristir(notu)
+        temel = {(x.tur, x.ifade) for x in denetle(haber, o, BILINEN)}
+        y = copy.deepcopy(haber)
+        y['paragraphs'].append(cumle)
+        b = [x for x in denetle(y, o, BILINEN) if (x.tur, x.ifade) not in temel]
+        if bool(b) != hata:
+            kacan += hata
+            yanlis += not hata
+            if ayrinti:
+                print(f'  {"KAÇTI" if hata else "YANLIŞ ALARM"}: {cumle} → {[str(x) for x in b]}')
+    print(f'\n== Türkçe uç durumlar ==\n  {len(UC_DURUMLAR)} cümle: {kacan} kaçan, {yanlis} yanlış alarm')
+    return kacan, yanlis
+
+
 def calistir(ayrinti=False):
     # 1) Temiz haberlerde yanlış alarm
     print('== Temiz haberler ==')
@@ -341,3 +394,4 @@ def calistir(ayrinti=False):
 
 if __name__ == '__main__':
     calistir(ayrinti='-v' in sys.argv)
+    uc_durumlar(ayrinti='-v' in sys.argv)

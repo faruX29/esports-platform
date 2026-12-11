@@ -39,7 +39,7 @@ logger = logging.getLogger('dogrulama_llm')
 TURLER = (
     'skor', 'skor_sirasi', 'anlam', 'harita', 'yuzde', 'yuzde_takim', 'kda', 'oyuncu_kda',
     'istatistik', 'tarih', 'gun', 'goreli_zaman', 'saat', 'seri', 'surpriz', 'elenme',
-    'sampiyon', 'favori', 'onizleme_sonuc', 'transfer_neden', 'oyun', 'takim',
+    'sampiyon', 'favori', 'onizleme_sonuc', 'transfer_neden', 'oyun', 'takim', 'galip',
 )
 
 ZAMAN_ASIMI_SN = 60

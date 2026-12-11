@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import time
 from collections import Counter, defaultdict
@@ -23,6 +24,7 @@ from pydantic import BaseModel
 
 from database import Database
 from etl.adapters.llm_adapter import BaseLLMAdapter
+from etl.dogrulama import bilgi_notu_bul, bilgi_notunu_ayristir, cumle_ayikla, denetle, rapor_metni
 
 
 class NewsArticleSchema(BaseModel):
@@ -42,6 +44,11 @@ TRANSFER_NEWS_TTL_DAYS = 14
 # haftalık içerik de buradan okur. Eskiden maç haberinde eşik yoktu, %53'lük ıska bile
 # "SÜRPRİZ SONUÇ" oluyordu (UX denetimi, 3 Kasım).
 SURPRIZ_ESIK = 0.65
+
+# Olgu denetimi (etl/dogrulama.py): haberdeki skor/oran/tarih/iddia bilgi notuyla
+# çelişiyor mu. "golge": yalnız loglar, davranış değişmez (ölçüm dönemi). "uygula":
+# çelişki varsa bir kez yeniden yazdırır, yine varsa o cümleleri çıkarır.
+DOGRULAMA_MODU = os.environ.get("DOGRULAMA_MODU", "golge")
 
 # Turnuvanın asıl finali: "Grand final" ya da yalnız "Final". Ayak finalleri
 # ("Upper bracket final") ve yarı/çeyrek finaller eşleşmez.
@@ -1571,9 +1578,13 @@ class NewsGenerator:
         haric = frozenset(dolgu_bul(user_prompt))
         bulunan = makale_dolgusu(article, haric)
         yarim = yarim_baslik(article.get("title", ""))
-        if not bulunan and not yarim:
+        celiski = self._olgu_denetle(article, user_prompt, ref_id)
+        uygula = DOGRULAMA_MODU == "uygula" and bool(celiski)
+        if not bulunan and not yarim and not uygula:
             return yazim_duzelt(article, user_prompt)
         notlar = []
+        if uygula:
+            notlar.append(rapor_metni(celiski))
         if bulunan:
             logger.info("✍️  %s: dolgu var (%s), yeniden yazdırılıyor", ref_id, ", ".join(bulunan))
             notlar.append(
@@ -1600,7 +1611,28 @@ class NewsGenerator:
                            "; başlıkta kaldı" if dolgu_bul(article.get("title", ""), haric) else "")
         if yarim_baslik(article.get("title", "")):
             logger.warning("✂️  %s: ikinci yanıtta da başlık yarım: %s", ref_id, article.get("title", ""))
+        if uygula:
+            kalan_celiski = self._olgu_denetle(article, user_prompt, ref_id)
+            if kalan_celiski:
+                article, atilan = cumle_ayikla(article, kalan_celiski)
+                logger.warning("✂️  %s: ikinci yanıtta da olgu çelişkisi, %d cümle çıkarıldı%s", ref_id, atilan,
+                               "; başlıkta kaldı" if any(b.alan == "title" for b in kalan_celiski) else "")
         return yazim_duzelt(article, user_prompt)
+
+    @staticmethod
+    def _olgu_denetle(article: dict, user_prompt: str, ref_id) -> list:
+        """Kesin olgu çelişkileri (dogrulama.denetle). Denetim hatası üretimi durdurmaz, loglanır."""
+        try:
+            olgular = bilgi_notunu_ayristir(bilgi_notu_bul(user_prompt))
+            if not olgular.tur:
+                return []
+            kesin = [b for b in denetle(article, olgular) if b.agirlik == "kesin"]
+        except Exception as exc:
+            logger.warning("⚠️  %s: olgu denetimi çalışmadı: %s", ref_id, exc)
+            return []
+        for b in kesin:
+            logger.info("🔎 %s: olgu çelişkisi [%s] %s: %s", ref_id, b.alan, b.tur, b.neden)
+        return kesin
 
     # "Please retry in 47 seconds." veya "retry in 47.3s" gibi API mesajlarını yakalar
     _RETRY_AFTER_RE = re.compile(r"retry\s+in\s+([\d.]+)\s*s", re.IGNORECASE)

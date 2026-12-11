@@ -63,6 +63,7 @@ class Olgular:
     tahmin_yok: bool = False
     surpriz: bool = False
     kdalar: set[tuple[int, int, int]] = field(default_factory=set)
+    oyuncular: dict[str, tuple[int, int, int]] = field(default_factory=dict)  # nick → (K, D, A)
     oldurme: set[int] = field(default_factory=set)
     olum: set[int] = field(default_factory=set)
     asist: set[int] = field(default_factory=set)
@@ -142,6 +143,9 @@ def bilgi_notunu_ayristir(metin: str) -> Olgular:
                 if km:
                     k, d, a = map(int, km.groups())
                     o.kdalar.add((k, d, a))
+                    nick = re.split(r' [(\[]| \d', parca.strip(), maxsplit=1)[0].strip()
+                    if nick:
+                        o.oyuncular[nick] = (k, d, a)
                     o.oldurme.add(k); o.olum.add(d); o.asist.add(a)
                 tm = re.search(r'\(([^)]+)\)', parca)
                 if tm:
@@ -367,10 +371,36 @@ def denetle(makale: dict, o: Olgular, bilinen_takimlar: Iterable[str] = ()) -> l
                 else:
                     ekle('yuzde', m.group(0), f'notta böyle bir oran yok (notta: {sorted(o.yuzdeler)})', alan=alan)
 
+            # Fextopus yüzdesi doğru takıma mı yazılmış ("FURIA'ya %31")
+            if len(o.tahmin) == 2 and len(set(o.tahmin.values())) == 2:
+                for parca in re.split(r',|;|\bve\b|\bama\b|\bise\b', turnuvasiz):
+                    takim = _gecen_takimlar(parca, o.tahmin.keys())
+                    yuzde = [int(x or y) for x, y in _YUZDE_RE.findall(parca)]
+                    yuzde = [p for p in yuzde if p in o.tahmin.values()]
+                    if len(takim) == 1 and len(yuzde) == 1 and o.tahmin[takim[0]] != yuzde[0]:
+                        ekle('yuzde_takim', f'%{yuzde[0]}', f'Fextopus {takim[0]} için %{o.tahmin[takim[0]]} verdi',
+                             alan=alan)
+
             # K/D/A ve tek istatistik
             for m in _KDA_RE.finditer(cumle):
                 if tuple(map(int, m.groups())) not in o.kdalar:
                     ekle('kda', m.group(0), 'notta böyle bir K/D/A yok', alan=alan)
+            # Oyuncu ↔ istatistik: cümlede tek oyuncu anılıyorsa K/D/A onunki olmalı
+            anilan_oyuncu = _gecen_takimlar(cumle, o.oyuncular.keys())
+            if len(anilan_oyuncu) == 1:
+                ad = anilan_oyuncu[0]
+                for m in _KDA_RE.finditer(cumle):
+                    kda = tuple(map(int, m.groups()))
+                    if kda in o.kdalar and kda != o.oyuncular[ad]:
+                        ekle('oyuncu_kda', m.group(0), f'bu K/D/A {ad} değil; {ad}: '
+                             + '/'.join(map(str, o.oyuncular[ad])), alan=alan)
+                for m in _STAT_RE.finditer(cumle):
+                    n, tur = int(m.group(1)), _kucuk(m.group(2))
+                    sira = 0 if tur in ('kill', 'öldürme', 'leş', 'frag') else 1 if tur in ('ölüm', 'death') else 2
+                    hav = (o.oldurme, o.olum, o.asist)[sira]
+                    if n in hav and n != o.oyuncular[ad][sira]:
+                        ekle('oyuncu_kda', m.group(0), f'bu değer {ad} oyuncusunun değil', alan=alan)
+
             for m in _STAT_RE.finditer(cumle):
                 n, tur = int(m.group(1)), _kucuk(m.group(2))
                 havuz = (o.oldurme if tur in ('kill', 'öldürme', 'leş', 'frag')

@@ -41,13 +41,16 @@ SENARYOLAR = []
 m = _mac('Eternal Fire', 'FURIA', 2, 1, 1, 'IEM Katowice 2027 · Playoffs', 's', 'cs-go', 0.31, 0.69, tr='a')
 SENARYOLAR.append(('surpriz_ef', FactSheetBuilder.build(
     m, [], [{'nickname': 'XANTARES', 'team_name': 'Eternal Fire', 'kills': 52, 'deaths': 38, 'assists': 9,
-             'hs_percentage': 61}], {'w': 3, 'l': 1}, {'w': 2, 'l': 2}), {
+             'hs_percentage': 61},
+            {'nickname': 'yuurih', 'team_name': 'FURIA', 'kills': 47, 'deaths': 40, 'assists': 12}],
+    {'w': 3, 'l': 1}, {'w': 2, 'l': 2}), {
     'title': "Eternal Fire, Fextopus'un %69 favori gösterdiği FURIA'yı 2-1 yendi",
     'summary': "IEM Katowice 2027 · Playoffs'ta Eternal Fire, FURIA karşısında sürpriz bir galibiyet aldı. "
                "Seri üç haritaya uzadı.",
     'paragraphs': [
         "Fextopus maç öncesinde FURIA'ya %69, Eternal Fire'a %31 şans veriyordu. Eternal Fire seriyi 2-1 kazandı.",
         "XANTARES 52/38/9 ile maçın en skorer oyuncusu oldu; isabetlerinin %61'i kafaya geldi.",
+        "FURIA tarafında yuurih 47/40/12 ile oynadı.",
         "Eternal Fire turnuvadaki kaydını 3G-1M'ye taşıdı, FURIA 2G-2M'de kaldı.",
     ]}))
 
@@ -218,6 +221,32 @@ def m_onizleme_skor(h):
     return y
 
 
+def m_oyuncu_kda(h, notu):
+    """Bir oyuncunun K/D/A'sını notta olan BAŞKA bir oyuncununkiyle değiştirir."""
+    o = bilgi_notunu_ayristir(notu)
+    if len(o.oyuncular) < 2:
+        return None
+    adlar = list(o.oyuncular)
+    a, b = adlar[0], adlar[1]
+    eski = f"{a} " + '/'.join(map(str, o.oyuncular[a]))
+    yeni = f"{a} " + '/'.join(map(str, o.oyuncular[b]))
+    return _degistir(h, lambda s: s.replace(eski, yeni, 1))
+
+
+def m_yuzde_takim(h, notu):
+    """İki takımın Fextopus yüzdelerini metinde yer değiştirir."""
+    o = bilgi_notunu_ayristir(notu)
+    if len(o.tahmin) != 2:
+        return None
+    p1, p2 = list(o.tahmin.values())
+    y = copy.deepcopy(h)
+    def takas(s):
+        return s.replace(f'%{p1}', '\0').replace(f'%{p2}', f'%{p1}').replace('\0', f'%{p2}')
+    y['title'], y['summary'] = takas(y['title']), takas(y['summary'])
+    y['paragraphs'] = [takas(p) for p in y['paragraphs']]
+    return y if y != h else None
+
+
 # Bilerek zor (sınır) vakaları: yazıyla skor, anlamsal çelişki
 def z_yaziyla_skor(h):
     y = copy.deepcopy(h)
@@ -241,6 +270,7 @@ MUTASYONLAR = [
     ('transfer_neden', m_transfer_neden, {'transfer_neden'}), ('oyun_adi', m_oyun_adi, {'oyun'}),
     ('onizleme_skor', m_onizleme_skor, {'skor'}),
     ('yaziyla_skor', z_yaziyla_skor, {'skor'}), ('temiz_iddia', z_anlamsal, {'anlam'}),
+    ('oyuncu_kda', m_oyuncu_kda, {'oyuncu_kda'}), ('yuzde_takim', m_yuzde_takim, {'yuzde_takim'}),
 ]
 
 
@@ -287,7 +317,7 @@ def calistir(ayrinti=False):
                 continue
             if mad == 'temiz_iddia' and not (o_.tur in ('ozet', 'turnuva') and o_.ana_skor):
                 continue   # skoru olmayan notta bu iddia sınanamaz
-            yeni = fn(haber)
+            yeni = fn(haber, notu) if fn in (m_oyuncu_kda, m_yuzde_takim) else fn(haber)
             if yeni is None:
                 continue
             o = bilgi_notunu_ayristir(notu)

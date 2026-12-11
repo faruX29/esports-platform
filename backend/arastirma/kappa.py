@@ -3,7 +3,7 @@ doğrulayıcının insan altın etiketine karşı precision / recall / F1'i.
 
 Girdi: CSV, her satır bir iddia (cümle + iddia türü).
   Zorunlu sütunlar: haber_id, cumle_no, tur, etiket_1, etiket_2
-  İsteğe bağlı:     altin (uzlaşma etiketi), dogrulayici (1 = doğrulayıcı çelişki buldu)
+  İsteğe bağlı:     altin (uzlaşma etiketi), dogrulayici ve llm (1 = sistem çelişki buldu)
   Etiket değerleri: dogru | yanlis | dogrulanamaz
 
 Kullanım:
@@ -105,10 +105,13 @@ def rapor(satirlar: list[dict], tur_bazinda: bool) -> None:
             kk = cohen_kappa([x["etiket_1"].strip() for x in g], [x["etiket_2"].strip() for x in g])
             print(f"  {tur:<16} n={len(g):<4} kappa={kk:.3f}")
 
-    altinli = [s for s in satirlar if (s.get("altin") or "").strip() and (s.get("dogrulayici") or "").strip()]
-    if altinli:
-        m = prf([s["altin"].strip() for s in altinli], [int(s["dogrulayici"]) for s in altinli])
-        print(f"\nDoğrulayıcı (pozitif = gerçek hata, doğrulanamaz hariç):")
+    # Sistem sütunları: kural tabanlı (dogrulayici) ve LLM tabanlı (llm, dogrulama_llm.py üretir)
+    for sutun, ad in (("dogrulayici", "Kural tabanlı doğrulayıcı"), ("llm", "LLM tabanlı doğrulama")):
+        altinli = [s for s in satirlar if (s.get("altin") or "").strip() and (s.get(sutun) or "").strip()]
+        if not altinli:
+            continue
+        m = prf([s["altin"].strip() for s in altinli], [int(s[sutun]) for s in altinli])
+        print(f"\n{ad} (pozitif = gerçek hata, doğrulanamaz hariç; n={len(altinli)}):")
         print(f"  TP={m['tp']} FP={m['fp']} FN={m['fn']} TN={m['tn']}")
         print(f"  precision={m['precision']:.3f} recall={m['recall']:.3f} F1={m['f1']:.3f}")
 

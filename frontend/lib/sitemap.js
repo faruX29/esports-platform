@@ -74,6 +74,7 @@ function baseUrl(req) {
 // ince sayfalar site geneli kalite puanını da düşürüyor. Kapsam daraltıldı.
 const SITEMAP_MATCH_DAYS = 365   // maç + turnuva penceresi
 const TOP_TIERS = ['S', 'A']     // yalnız üst-tier (tier değerleri büyük harf)
+const SITEMAP_YAKIN_GUN = 14      // yaklaşan maç penceresi (bot HTML'in kart penceresiyle aynı: +14 gün)
 const TEAM_MIN_MATCHES = 10      // takım sayfası için son 1 yıldaki asgari maç sayısı
 const PLAYER_MIN_MATCHES = 3     // oyuncu sayfası için asgari istatistikli maç (scout eşiğiyle aynı)
 
@@ -206,7 +207,32 @@ async function buildChild(type, base) {
           `&or=(team_a_id.in.(${trTakim.join(',')}),team_b_id.in.(${trTakim.join(',')}))`,
         )).filter(r => !['S', 'A', 'B'].includes(String(r.tournament?.tier || '').trim().toUpperCase().charAt(0)))
       : []
-    return urlset([...rows, ...turkMaclari].map(r => ({ loc: `${base}/match/${r.id}`, lastmod: lastmod(r), changefreq: 'monthly', priority: '0.6' })))
+    // + YAKLAŞAN maçlar (önümüzdeki SITEMAP_YAKIN_GUN gün; S/A + Türk takımlı). "X vs Y ne zaman"
+    // araması maçtan ÖNCE yapılır; harita yalnız bitenleri listelediği için Google yaklaşan
+    // sayfayı ancak iç linkten buluyordu. Bot HTML'i bu sayfaları zaten dizinde tutuyor
+    // (`macDizinDisi`: iptal değil + S/A/B ya da Türk) → "haritada ama noindex" çıkmaz.
+    // Harita her gece 04:00 TSİ yeniden derlendiği için pencere günlük kayar.
+    const simdi = new Date().toISOString()
+    const ufuk = new Date(Date.now() + SITEMAP_YAKIN_GUN * 86400000).toISOString()
+    const yakinFiltre = `status=eq.not_started&scheduled_at=gte.${encodeURIComponent(simdi)}` +
+      `&scheduled_at=lte.${encodeURIComponent(ufuk)}`
+    const yaklasan = await fetchAll(
+      'matches',
+      'id,updated_at,tournament:tournaments!inner(tier)',
+      `${yakinFiltre}&tournament.tier=in.(${TOP_TIERS.join(',')})`
+    )
+    const turkYaklasan = trTakim.length
+      ? (await fetchAll(
+          'matches',
+          'id,updated_at,tournament:tournaments(tier)',
+          `${yakinFiltre}&or=(team_a_id.in.(${trTakim.join(',')}),team_b_id.in.(${trTakim.join(',')}))`,
+        )).filter(r => !['S', 'A', 'B'].includes(String(r.tournament?.tier || '').trim().toUpperCase().charAt(0)))
+      : []
+    const bitenler = [...rows, ...turkMaclari].map(r => ({ loc: `${base}/match/${r.id}`, lastmod: lastmod(r), changefreq: 'monthly', priority: '0.6' }))
+    // Yaklaşan maç sayfası sık değişir (saat, kadro, Fextopus tahmini) → daily + biraz daha yüksek öncelik
+    const yakinlar = [...yaklasan, ...turkYaklasan].map(r => ({ loc: `${base}/match/${r.id}`, lastmod: lastmod(r), changefreq: 'daily', priority: '0.7' }))
+    const goruldu = new Set()
+    return urlset([...yakinlar, ...bitenler].filter(u => !goruldu.has(u.loc) && goruldu.add(u.loc)))
   }
   if (type === 'tournaments') {
     // Yalnız S/A tier ve son 1 yıl — alt-tier turnuva sayfaları fikstür/sonuç

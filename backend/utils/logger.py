@@ -1,4 +1,4 @@
-"""Centralized logging configuration for EsportsHub Pro backend."""
+"""Centralized logging configuration for feXt backend."""
 import logging
 import os
 import sys

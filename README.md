@@ -1,7 +1,7 @@
-# ⚡ EsportsHub Pro
-### *AI-Powered Esports Data & Analysis Platform*
+# ⚡ feXt
+### *Türkçe espor veri sitesi — [fextesports.com](https://fextesports.com)*
 
-EsportsHub Pro, **PandaScore API** üzerinden gelen ham e-spor verilerini işleyen; AI tabanlı haber özetleri, profesyonel turnuva ağaçları ve derinlemesine oyuncu analizi sunan bir "Data Aggregator" platformudur.
+feXt, VALORANT, CS2 ve League of Legends için **PandaScore API** üzerinden gelen espor verilerini işleyen; maçlar, skorlar, turnuva ağaçları, takım/oyuncu sayfaları, Türkçe haberler ve **Fextopus** maç tahminleri sunan bir veri sitesidir.
 
 ![Python](https://img.shields.io/badge/Python-3.11-blue?style=for-the-badge&logo=python)
 ![React](https://img.shields.io/badge/React-18-61DAFB?style=for-the-badge&logo=react)

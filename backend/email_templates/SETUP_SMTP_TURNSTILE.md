@@ -18,7 +18,7 @@ Supabase Dashboard → **Project Settings → Authentication → SMTP Settings**
 1. **Enable Custom SMTP** aç.
 2. Alanları doldur:
    - Sender email: `onboarding@resend.dev`
-   - Sender name: `EsportsHub Pro`
+   - Sender name: `feXt`
    - Host: `smtp.resend.com`
    - Port: `465`
    - Username: `resend`
@@ -34,8 +34,7 @@ Supabase Dashboard → **Authentication → Email Templates**:
 
 ### 1.4 Redirect URL (şifre sıfırlama için ŞART)
 Supabase → **Authentication → URL Configuration → Redirect URLs**:
-- Ekle: `https://esports-platform-brown.vercel.app/**`
-- (Domain alınınca gerçek domaini de ekle.)
+- Ekle: `https://fextesports.com/**`
 
 ### 1.5 Test
 - Kayıt ol → doğrulama maili gelmeli (cyberpunk şablon).

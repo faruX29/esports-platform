@@ -246,7 +246,7 @@ class MatchSyncer:
             'synced': synced_count
         }
     
-    def _upsert_matches(self, matches, lean: bool = False):
+    def _upsert_matches(self, matches, lean: bool = False, kilit_deneme: int = 3):
         """
         Upsert matches to database.
 
@@ -259,8 +259,14 @@ class MatchSyncer:
 
         lean=True (geçmiş backfill): ağır raw_data JSON blob'u SAKLANMAZ (boş '{}')
         → maç başına ~1.5KB (5KB yerine). Storage tasarrufu; eski maçlar sonuç-only.
+
+        Kilit: satırlar hep (turnuva, maç) sırasıyla yazılır (predict.py de aynı sırada),
+        böylece aynı anda koşan iki iş deadlock'a girmez. Yine de deadlock kurbanı olan
+        maç atlanmaz; parti commit edilince en çok `kilit_deneme` kez yeniden yazılır.
         """
         synced_count = 0
+        kilitlenen = []
+        matches = sorted(matches, key=lambda m: (m.get('tournament_id') or 0, m['id']))
 
         with Database.get_connection() as conn:
             with conn.cursor() as cur:
@@ -412,6 +418,8 @@ class MatchSyncer:
                         synced_count += 1
 
                     except Exception as e:
+                        if isinstance(e, psycopg.errors.DeadlockDetected) and kilit_deneme > 0:
+                            kilitlenen.append(match)
                         logger.warning(f"⚠️  Error syncing match {match.get('id')}: {e}")
                         # Sadece hatalı satırı geri al, başarılı satırları koru.
                         try:
@@ -431,6 +439,11 @@ class MatchSyncer:
                     # Ülke kodu yalnız SEO noindex kararını besliyor; maç senkronunu düşürmesin.
                     conn.rollback()
                     logger.warning(f"⚠️  Takım ülke kodu güncellenemedi: {e}")
+
+        if kilitlenen:
+            logger.warning(f"⚠️  Deadlock'a takılan {len(kilitlenen)} maç yeniden yazılıyor")
+            time.sleep(1)
+            synced_count += self._upsert_matches(kilitlenen, lean, kilit_deneme - 1)
 
         return synced_count
 

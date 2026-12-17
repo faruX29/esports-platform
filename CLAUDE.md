@@ -128,6 +128,7 @@ Projede otomatik test yok. Değişiklik şöyle doğrulanır:
 - Takımları satırdakiyle eşleşmeyen API yanıtıyla maçı güncelleme → yanlış maça skor yazılır.
 - ETL/iş akışı adımını `timeout-minutes` olmadan ekleme → sınırsız adım tüm işi rehin alır.
 - Harici SDK'yı `requirements.txt`'te `>=` ile bırakma ya da LLM üretim adımına `continue-on-error` koyma → `google-genai` 3.0.0 varsayılan API'yi `v1` yaptı, her Gemini çağrısı 400 aldı, koşular yeşil bitti; hiçbiri yazılamazsa `run.py` 1 ile çıkar, ETL alarmı gider.
+- `matches`'a toplu yazan yeni kodu kilit sırasız ve tekrar denemesiz bırakma → aynı anda birden çok iş yazar (saatlik senkron, pg_cron, sync-live, radar); deadlock koşuyu düşürdü. Satırları `(tournament_id, id)` sırasıyla yaz, `Database.kilitte_tekrar` ile sar; `run.py`'ye maç çekmesi gerekmeyen bayrak eklersen `enrichment_only` listesine koy.
 - Liquipedia `api.php` kullanma → kullanım şartlarına aykırı.
 - VLR.gg veya başka siteyi kazıma → izinsiz veri.
 - Türkçe karakterli `replace`'ten sonra `assert` atlama → eşleşmezse sessizce hiçbir şey yapmaz.

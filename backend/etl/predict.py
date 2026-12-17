@@ -163,12 +163,16 @@ class MatchPredictor:
     def predict_upcoming_matches(self, limit: int = 150) -> list:
         """Yaklaşan (not_started, gelecekteki) maçlara güncel Elo tahmini yazar."""
         self.build_elo_ratings()   # taze ratingler
+        return Database.kilitte_tekrar(lambda: self._yaklasanlari_yaz(limit), "Tahmin yazımı")
+
+    def _yaklasanlari_yaz(self, limit: int) -> list:
         predictions = []
+        yazilacak = []
         with Database.get_connection() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     """
-                    SELECT m.id, m.team_a_id, m.team_b_id, t.tier
+                    SELECT m.id, m.team_a_id, m.team_b_id, t.tier, m.tournament_id
                     FROM matches m LEFT JOIN tournaments t ON t.id = m.tournament_id
                     WHERE m.status = 'not_started' AND m.scheduled_at > NOW()
                       AND m.team_a_id IS NOT NULL AND m.team_b_id IS NOT NULL
@@ -179,14 +183,18 @@ class MatchPredictor:
                 )
                 rows = cur.fetchall()
                 verisiz_mac = 0
-                for _id, a, b, tier in rows:
+                for _id, a, b, tier, turnuva in rows:
                     prob_a, verisiz = self._tahmin(a, b, tier)
                     if verisiz:
                         verisiz_mac += 1
                     yaz = self._satir(prob_a, verisiz, _id)
-                    cur.execute(self._YAZ_SQL, yaz)
+                    yazilacak.append(((turnuva or 0, _id), yaz))
                     predictions.append({'match_id': _id, 'team_a_prob': yaz[0], 'team_b_prob': yaz[1],
                                         'confidence': yaz[2], 'verisiz_takimlar': verisiz})
+                # Kilit sırası _upsert_matches ile aynı (turnuva, maç): iki iş çakışırsa
+                # biri ötekini bekler, deadlock olmaz. Toplu yazım kilidi kısa tutar.
+                yazilacak.sort(key=lambda x: x[0])
+                cur.executemany(self._YAZ_SQL, [y for _, y in yazilacak])
                 conn.commit()
         logger.info(f"✅ {len(predictions)} yaklaşan maç tahmini güncellendi"
                     f" ({verisiz_mac} S/A maçında geçmişsiz takım → tahmin yok)")

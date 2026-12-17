@@ -307,7 +307,6 @@ def main():
     has_non_enrichment_work = any([
         args.predict,
         args.stats,
-        args.players,
         args.missing_rosters,
         args.league_sync,
         args.roster_flush,
@@ -320,7 +319,10 @@ def main():
     # Saf zenginleştirme/LLM-üretim işleri mevcut DB verisini okur; PandaScore maç
     # sync'ine ihtiyaç duymaz. Tek başına çalıştıklarında (cron'daki içerik
     # job'ları) gereksiz bir valorant sync tetiklemesinler.
+    # --players da burada (17 Aralık 2026): kadro işi match-sync ile AYNI ANDA koşar;
+    # valorant maçlarını ikinci kez yazınca tahmin adımıyla deadlock'a girdi, koşu düştü.
     enrichment_only = any([
+        args.players,
         args.generate_transfers,
         args.generate_previews,
         args.generate_tournament_recaps,

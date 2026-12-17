@@ -16,6 +16,9 @@ _CONNECT_ATTEMPTS = 4
 _CONNECT_TIMEOUT = 15   # saniye/deneme
 _BACKOFF_BASE = 2       # bekleme: 2s, 4s, 8s
 
+# Deadlock'ta Postgres iki işlemden birini iptal eder; tekrar denemek yeterlidir.
+_KILIT_DENEME = 4
+
 class Database:
     """PostgreSQL database connection manager"""
 
@@ -66,6 +69,27 @@ class Database:
             if conn:
                 conn.close()
     
+    @staticmethod
+    def kilitte_tekrar(islem, ad: str):
+        """
+        `islem()`i çalıştırır; deadlock kurbanı olursa baştan dener (1, 2, 3 sn arayla).
+
+        NEDEN (16 Aralık 2026): matches'a aynı anda birden çok iş yazar (saatlik senkron,
+        dakikalık pg_cron `canli-senkron`, sync-live, radar). Kilit çakışması geçicidir,
+        koşuyu düşürmemeli. `islem` kendi bağlantısını açmalı ve tekrar koşması güvenli
+        olmalı (yarım kalan işlem zaten geri alınmıştır). Son denemede hata yükselir.
+        """
+        for deneme in range(1, _KILIT_DENEME + 1):
+            try:
+                return islem()
+            except psycopg.errors.DeadlockDetected as e:
+                if deneme == _KILIT_DENEME:
+                    logger.error(f"❌ {ad}: {_KILIT_DENEME} denemede de deadlock: {e}")
+                    raise
+                logger.warning(f"⚠️ {ad}: deadlock (deneme {deneme}/{_KILIT_DENEME}), "
+                               f"{deneme}s sonra tekrar")
+                time.sleep(deneme)
+
     @staticmethod
     def test_connection():
         """Test database connection"""

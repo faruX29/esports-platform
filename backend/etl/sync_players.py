@@ -94,14 +94,48 @@ class PlayerStatsSyncer:
 
     # ── Şema Hazırlığı ─────────────────────────────────────────────────────────
 
+    # ensure_schema'nın eklediği her şey; buraya yazılmayan yeni kolon/indeks EKLENMEZ.
+    _SEMA_KOLONLARI = {
+        'players': ('pandascore_id', 'team_pandascore_id'),
+        'player_match_stats': ('team_id', 'kills', 'deaths', 'assists', 'headshots',
+                               'hs_percentage', 'is_win', 'stats', 'played_at',
+                               'created_at', 'updated_at'),
+        'teams': ('updated_at',),
+    }
+    _SEMA_INDEKSLERI = ('uq_players_pandascore_id', 'uq_match_stats_match_team',
+                        'uq_player_match_stats_player_match', 'idx_player_match_stats_player_id')
+
+    def _sema_eksikleri(self, cur) -> list:
+        """Eksik kolon ve indeksler. Yalnız katalog okur, tablolara kilit koymaz."""
+        cur.execute("""
+            SELECT table_name || '.' || column_name FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = ANY(%s)
+            UNION ALL
+            SELECT indexname FROM pg_indexes WHERE schemaname = 'public'
+        """, (list(self._SEMA_KOLONLARI),))
+        var = {r[0] for r in cur.fetchall()}
+        gerekli = [f'{t}.{k}' for t, ks in self._SEMA_KOLONLARI.items() for k in ks]
+        return [g for g in (*gerekli, *self._SEMA_INDEKSLERI) if g not in var]
+
     def ensure_schema(self):
         """
         players ve match_stats tablolarına gerekli ekstra kolonları ve
         unique index'leri ekler (IF NOT EXISTS → idempotent).
+
+        Şema hazırsa hiçbir DDL GÖNDERMEZ (19 Aralık 2026): `ADD COLUMN IF NOT EXISTS`
+        kolon varken de ACCESS EXCLUSIVE kilidi ister. Saatlik koşuda teams kilidini
+        2 dk bekleyip zaman aşımına düştü; beklerken teams'i okuyan her sorgu da
+        (canlı skor, site) arkasında sıraya girdi.
         """
         with Database.get_connection() as conn:
             conn.autocommit = True
             with conn.cursor() as cur:
+                eksik = self._sema_eksikleri(cur)
+                if not eksik:
+                    logger.info("✅ Şema hazır")
+                    return
+                logger.warning(f"⚠️ Şemada eksik var, ekleniyor: {', '.join(eksik)}")
+                cur.execute("SET lock_timeout = '5s'")   # bekleyen DDL herkesi bekletir
                 # players: pandascore_id (int) + team_pandascore_id (bigint)
                 cur.execute("""
                     ALTER TABLE public.players
@@ -167,6 +201,7 @@ class PlayerStatsSyncer:
                     ALTER TABLE public.teams
                       ADD COLUMN IF NOT EXISTS updated_at timestamptz DEFAULT now()
                 """)
+                cur.execute("RESET lock_timeout")
         logger.info("✅ Şema hazır")
 
     # ── Oyuncular ──────────────────────────────────────────────────────────────

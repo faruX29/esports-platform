@@ -554,7 +554,7 @@ class MatchSyncer:
 
     # ── Aktif turnuvaların biten maçlarını tazele ─────────────────────────────
     def tazele_aktif_turnuvalar(self, gun: int = 3, seviyeler=('S', 'A', 'B'),
-                                sinir: int = 25, pace: float = 0.3) -> dict:
+                                sinir: int = 40, pace: float = 0.3) -> dict:
         """
         Süren ya da son `gun` günde biten S/A/B turnuvalarının BİTMİŞ maçlarını
         PandaScore'dan turnuva bazında çekip upsert eder (tam veri, lean değil).
@@ -566,26 +566,34 @@ class MatchSyncer:
         takım kalır. 30 günde 12 S/A/B aşamasında 15 eksik maç vardı (Stage 1'de 8);
         puan tablosunda aynı takım iki satır, 3-0 takım 2-0 görünüyordu.
         Turnuva başına 1 istek; aktif S/A/B turnuva sayısı genelde < 10.
+
+        Türk ligi ya da Türk takımı olan C/D turnuvaları da sorulur (19 Aralık 2026: TESFED
+        Turkish Cup'ta FUT'un 2 maçı dahil 4 maç hiç girmemişti). Onlarda yalnız bizde
+        bitmemiş ya da olmayan maç yazılır: hepsini her saat yazmak koşuyu dakikalarca uzatır.
         """
         with Database.get_connection() as conn:
             with conn.cursor() as cur:
                 cur.execute(
                     """
-                    SELECT t.id, g.slug
+                    SELECT t.id, g.slug, upper(coalesce(t.tier, '')) = ANY(%s) AS ust_seviye
                     FROM tournaments t
                     JOIN games g ON g.id = t.game_id
-                    WHERE upper(t.tier) = ANY(%s)
+                    WHERE (upper(coalesce(t.tier, '')) = ANY(%s)
+                           OR public.turk_ligi(t)
+                           OR EXISTS (SELECT 1 FROM matches m
+                                      JOIN turk_takimlar tt ON tt.team_id IN (m.team_a_id, m.team_b_id)
+                                      WHERE m.tournament_id = t.id))
                       AND t.begin_at <= now() + interval '1 day'
                       AND coalesce(t.end_at, now()) >= now() - make_interval(days => %s)
-                    ORDER BY t.begin_at DESC
+                    ORDER BY ust_seviye DESC, t.begin_at DESC
                     LIMIT %s
                     """,
-                    (list(seviyeler), gun, sinir),
+                    (list(seviyeler), list(seviyeler), gun, sinir),
                 )
                 turnuvalar = cur.fetchall()
 
         sonuc = {"turnuva": len(turnuvalar), "cekilen": 0, "yazilan": 0}
-        for tid, slug in turnuvalar:
+        for tid, slug, ust_seviye in turnuvalar:
             try:
                 batch, sayfa = [], 1
                 while True:
@@ -599,6 +607,9 @@ class MatchSyncer:
                     time.sleep(pace)
                 sonuc["cekilen"] += len(batch)
                 temiz = [c for c in (DataCleaner.clean_match_data(m) for m in batch) if c]
+                if temiz and not ust_seviye:
+                    biten = self._bitmis_olanlar([c['id'] for c in temiz])
+                    temiz = [c for c in temiz if c['id'] not in biten]
                 if temiz:
                     sonuc["yazilan"] += self._upsert_matches(temiz)
             except Exception as exc:
@@ -610,6 +621,14 @@ class MatchSyncer:
             f"{sonuc['cekilen']} biten maç çekildi, {sonuc['yazilan']} upsert"
         )
         return sonuc
+
+    @staticmethod
+    def _bitmis_olanlar(idler) -> set:
+        """Verilen maçlardan bizde zaten bitmiş olanlar."""
+        with Database.get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute("SELECT id FROM matches WHERE status = 'finished' AND id = ANY(%s)", (idler,))
+                return {r[0] for r in cur.fetchall()}
 
     # PandaScore videogame.slug bazen kanonik olmayan varyant döndürür
     # ('cs-go', 'league-of-legends'). Normalize etmezsek her varyant ayrı bir

@@ -24,6 +24,9 @@ from datetime import datetime, timedelta, timezone
 import psycopg
 from dotenv import load_dotenv
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # backend/
+from etl.pandascore_client import PandaScoreClient
+
 load_dotenv()
 
 TSI = timezone(timedelta(hours=3))
@@ -46,6 +49,8 @@ ISTEMCI_HATA_24S = 25           # CSP hariç
 DB_BOYUT_MB = 425               # ücretsiz plan sınırı 500 MB
 PG_NET_MB = 50                  # net._http_response; olağanı ~2-5 MB (pg-net-vakum saatlik, 7 Kasım)
 YEDEK_GUN = 8                   # haftalık yedek
+KACAN_MAC_GUN = 3               # PandaScore'da bu kadar günde biten S/A/B maçları bizde de bitmiş olmalı
+KACAN_MAC_PAY_SAAT = 3          # yeni biten maça senkron payı
 ANONIM_YENI_24S = 500           # 24 saatte açılan anonim oturum (Faz 6, ölçüm yok; bot şüphesi)
 BILDIRIM_BASARISIZ_24S = 10     # 3 denemede gidemeyen bildirim
 
@@ -233,7 +238,6 @@ def haberler(rapor, db):
 
 SITE = 'https://fextesports.com'
 BOT_UA = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
-SON_SONUC_GUN = 4               # S/A/B seviyesinde son biten maç (sezon arasında da birkaç günde bir var)
 
 
 class _YonlendirmeYok(urllib.request.HTTPRedirectHandler):
@@ -319,15 +323,36 @@ def bot_html(rapor, db):
         else:
             rapor.bilgi(f'{ad} {yol}: {kod} tamam')
 
-    # Tazelik: S/A/B seviyesinde son biten maç (bot /matches "Son sonuçlar" bunu gösterir)
+
+def kacan_maclar(rapor, db):
+    """PandaScore'da biten S/A/B maçı bizde de bitmiş mi? (19 Aralık 2026) Eskiden "4 gündür
+    S/A/B maçı yok" alarm sayılıyordu; sezon arasında her sabah yanlış alarm gidiyordu.
+    S/A/B dışı bilerek sayılmaz: --turnuva-tazele C/D'den yalnız Türk takımlıları yeniden çeker."""
+    cur = db.cursor()
+    # Bilgi: son sonucun yaşı (bot /matches "Son sonuçlar" bunu gösterir); sezon arasında büyür
     cur.execute("""
         select now() - max(m.scheduled_at) from matches m join tournaments t on t.id = m.tournament_id
         where m.status = 'finished' and upper(left(t.tier, 1)) in ('S', 'A', 'B')
           and m.scheduled_at > now() - interval '30 days'""")
     (fark,) = cur.fetchone()
     rapor.bilgi(f'S/A/B seviyesinde son biten maç {sure(fark)}')
-    if fark is None or fark > timedelta(days=SON_SONUC_GUN):
-        rapor.sorun(f'{SON_SONUC_GUN} gündür S/A/B seviyesinde biten maç yok (senkron ya da sezon arası)')
+
+    simdi = datetime.now(timezone.utc)
+    istemci = PandaScoreClient()
+    beklenen = {}
+    for oyun in ('valorant', 'csgo', 'lol'):
+        for m in istemci.get_finished_between(oyun, simdi - timedelta(days=KACAN_MAC_GUN),
+                                              simdi - timedelta(hours=KACAN_MAC_PAY_SAAT)):
+            seviye = ((m.get('tournament') or {}).get('tier') or '').upper()
+            if seviye in ('S', 'A', 'B') and len(m.get('opponents') or []) == 2:
+                beklenen[m['id']] = m.get('name') or ''
+    cur.execute("select id from matches where status = 'finished' and id = any(%s)", (list(beklenen),))
+    eksik = sorted(set(beklenen) - {r[0] for r in cur.fetchall()})
+    rapor.bilgi(f"PandaScore'da son {KACAN_MAC_GUN} günde biten S/A/B maçı: {len(beklenen)}, "
+                f'bizde bitmemiş ya da yok: {len(eksik)}')
+    if eksik:
+        rapor.sorun(f"{len(eksik)} S/A/B maçı PandaScore'da bitti, bizde bitmemiş ya da yok: "
+                    + ', '.join(f'{i} {beklenen[i]}' for i in eksik[:5]))
 
 
 def istemci_hatalari(rapor, db):
@@ -521,6 +546,7 @@ def main():
     with psycopg.connect(os.environ['DATABASE_URL'], connect_timeout=20) as db:
         kontrol(rapor, 'Canlı skor (pg_cron)', canli_senkron, db)
         kontrol(rapor, 'Maç verisi ve tahminler', mac_verisi, db)
+        kontrol(rapor, 'Kaçan maç (PandaScore ile karşılaştırma)', kacan_maclar, db)
         kontrol(rapor, 'Haberler', haberler, db)
         kontrol(rapor, 'Tarayıcı hataları', istemci_hatalari, db)
         kontrol(rapor, 'Hesaplar ve bildirimler', hesaplar_bildirimler, db)

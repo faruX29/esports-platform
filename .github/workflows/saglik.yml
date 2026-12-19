@@ -8,7 +8,7 @@ name: Gunluk saglik raporu
 on:
   # Asil tetik pg_cron 'saglik-tetik' (backend/sql/saglik_tetik.sql): 08:00 TSI'de
   # workflow_dispatch, her_zaman=false. Bu schedule yedek: GitHub saatlerce geciktiriyor
-  # (26 Kas-8 Ara: 13 gunde 12 kosu, cogu 16:53-02:27 TSI); son 20 saatte dispatch varsa atlanir.
+  # (26 Kas-8 Ara: 13 gunde 12 kosu, cogu 16:53-02:27 TSI); son 23 saatte dispatch varsa atlanir.
   schedule:
     - cron: '0 5 * * *'
   workflow_dispatch:
@@ -42,8 +42,8 @@ jobs:
           CALISTIR=true
           if [ "${{ github.event_name }}" = "schedule" ]; then
             SON=$(gh run list -R "${{ github.repository }}" --workflow saglik.yml --event workflow_dispatch --limit 1 --json createdAt -q '.[0].createdAt // ""')
-            if [ -n "$SON" ] && [ $(( $(date -u +%s) - $(date -u -d "$SON" +%s) )) -lt 72000 ]; then
-              echo "Son 20 saatte dispatch kosusu var ($SON) - yedek kosu atlandi."
+            if [ -n "$SON" ] && [ $(( $(date -u +%s) - $(date -u -d "$SON" +%s) )) -lt 82800 ]; then
+              echo "Son 23 saatte dispatch kosusu var ($SON) - yedek kosu atlandi."
               CALISTIR=false
             fi
           fi
@@ -75,6 +75,7 @@ jobs:
         timeout-minutes: 4
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PANDASCORE_TOKEN: ${{ secrets.PANDASCORE_TOKEN }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
         run: python isletim/saglik.py ${{ inputs.her_zaman && '--her-zaman' || '' }}

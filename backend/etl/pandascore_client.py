@@ -32,11 +32,12 @@ class PandaScoreClient:
         delay = base_delay * (2 ** max(0, attempt - 1))
         return min(max_delay, delay)
 
-    def _request_json_with_backoff(self, url, params, label, max_attempts=5, base_delay=2.0):
+    def _request_json_with_backoff(self, url, params, label, max_attempts=5, base_delay=2.0,
+                                   headers=None):
         last_response = None
 
         for attempt in range(1, max_attempts + 1):
-            response = requests.get(url, params=params, timeout=30)
+            response = requests.get(url, params=params, headers=headers, timeout=30)
             last_response = response
 
             if response.status_code == 429:
@@ -197,6 +198,28 @@ class PandaScoreClient:
         except requests.exceptions.RequestException as e:
             logger.error(f"❌ API request failed: {e}")
         return []
+
+    def get_finished_between(self, game_slug, baslangic, bitis) -> list:
+        """İki an (UTC datetime) arasında biten tüm maçlar, sayfa sayfa.
+
+        Diğer metotların aksine hatayı YUTMAZ: sağlık raporu "alınamadı"yı "maç yok"
+        sanmasın. Token başlıkta gider; URL'de olsaydı hata metniyle e-postaya düşerdi.
+        """
+        maclar, sayfa = [], 1
+        while True:
+            parca = self._request_json_with_backoff(
+                f"{self.base_url}/{game_slug}/matches/past",
+                {'range[end_at]': f'{baslangic:%Y-%m-%dT%H:%M:%SZ},{bitis:%Y-%m-%dT%H:%M:%SZ}',
+                 'filter[status]': 'finished', 'per_page': 100, 'page': sayfa},
+                f"{game_slug} biten maçlar sayfa {sayfa}",
+                headers={'Authorization': f'Bearer {self.api_token}'},
+            )
+            if parca is None:
+                raise RuntimeError(f'PandaScore {game_slug} biten maçları vermedi (istek sınırı)')
+            maclar.extend(parca)
+            if len(parca) < 100:
+                return maclar
+            sayfa += 1
 
     # ── Geçmiş backfill: büyük turnuvalar (tier A/S) ──────────────────────────
     def get_tournaments_by_tier(self, game_slug, tiers='s,a', page=1, per_page=100,

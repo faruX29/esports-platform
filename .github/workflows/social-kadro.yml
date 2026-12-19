@@ -6,7 +6,8 @@ name: Kadro videosu (Turk takimi, sabah)
 # Haber ekler.reels ile isaretlenir: gecikme ya da atlanan gun tekrar/kacirma yaratmaz.
 on:
   # ASIL TETIK pg_cron (backend/sql/sosyal_tetik.sql): 09:00 TSI'de workflow_dispatch.
-  # Asagidaki schedule YEDEK: son 12 saatte dispatch kosusu varsa kontrol isi atlar.
+  # Asagidaki schedule YEDEK: son 23 saatte dispatch kosusu varsa kontrol isi atlar
+  # (sinir 12 saatti; GitHub yedegi 13-21 saat gec baslatinca ikinci e-posta gidiyordu, Aralik).
   schedule:
     - cron: '30 6 * * *'
   workflow_dispatch:
@@ -34,8 +35,8 @@ jobs:
           if [ "${{ github.event_name }}" = "schedule" ]; then
             SON=$(gh run list -R "${{ github.repository }}" --workflow social-kadro.yml \
                     --event workflow_dispatch --limit 1 --json createdAt -q '.[0].createdAt // ""')
-            if [ -n "$SON" ] && [ $(( $(date -u +%s) - $(date -u -d "$SON" +%s) )) -lt 43200 ]; then
-              echo "Son 12 saatte dispatch kosusu var ($SON) - yedek kosu atlandi."
+            if [ -n "$SON" ] && [ $(( $(date -u +%s) - $(date -u -d "$SON" +%s) )) -lt 82800 ]; then
+              echo "Son 23 saatte dispatch kosusu var ($SON) - yedek kosu atlandi."
               CALISTIR=false
             fi
           fi

@@ -133,7 +133,7 @@ def main():
         const=3,
         default=None,
         metavar='GUN',
-        help='Süren ya da son GUN günde (varsayılan 3) biten S/A/B turnuvalarının biten '
+        help='Süren ya da son GUN günde (varsayılan 3) biten S/A/B ve Türk takımlı turnuvaların biten '
              'maçlarını turnuva bazında yeniden çek (eksik maç, sonradan düzelen takım)',
     )
     parser.add_argument(

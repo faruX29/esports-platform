@@ -49,6 +49,7 @@ ISTEMCI_HATA_24S = 25           # CSP hariç
 DB_BOYUT_MB = 425               # ücretsiz plan sınırı 500 MB
 PG_NET_MB = 50                  # net._http_response; olağanı ~2-5 MB (pg-net-vakum saatlik, 7 Kasım)
 YEDEK_GUN = 8                   # haftalık yedek
+SOSYAL_SAAT = 48                # radar ve kadro videosu günlük; videosuz günde mail yok, sessizliği bu ayırır
 KACAN_MAC_GUN = 3               # PandaScore'da bu kadar günde biten S/A/B maçları bizde de bitmiş olmalı
 KACAN_MAC_PAY_SAAT = 3          # yeni biten maça senkron payı
 ANONIM_YENI_24S = 500           # 24 saatte açılan anonim oturum (Faz 6, ölçüm yok; bot şüphesi)
@@ -496,6 +497,12 @@ def is_akislari(rapor):
     rapor.bilgi(f'haftalık yedek son başarılı koşu: {sure(yedek)}')
     if yedek is None or yedek > timedelta(days=YEDEK_GUN):
         rapor.sorun(f'{YEDEK_GUN} gündür başarılı yedek alınmadı (son: {sure(yedek)})')
+
+    for dosya, ad in (('social-radar.yml', 'maç radarı'), ('social-kadro.yml', 'kadro videosu')):
+        son = son_basari(dosya)
+        rapor.bilgi(f'{ad} son başarılı koşu: {sure(son)}')
+        if son is None or son > timedelta(hours=SOSYAL_SAAT):
+            rapor.sorun(f'{ad} {SOSYAL_SAAT} saattir başarılı koşmadı (son: {sure(son)})')
 
     dun = (simdi - timedelta(hours=24)).strftime('%Y-%m-%dT%H:%M:%SZ')
     runs = gh(f'actions/runs?created=%3E%3D{dun}&per_page=100')['workflow_runs']

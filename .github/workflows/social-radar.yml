@@ -171,13 +171,14 @@ jobs:
           path: social/cikti/*.mp4
           retention-days: 14
 
-      # Her gun calisir (13 Eyl): video varsa ekli mail, yoksa "video yok"
-      # bilgilendirmesi. Eskiden yalniz video varken calisiyordu; macsiz gunde
-      # hic mail gelmedi ve radar bozuk sanildi.
+      # Yalniz video varsa mail gider (kurucu karari, 19 Aralik; 13 Eylul'den beri
+      # macsiz gunde de "video yok" maili gidiyordu). Is hata verirse asagidaki alarm,
+      # hic kosmazsa saglik raporu haber verir. Geri acmak: MAIL_BOS_GUN satirini sil.
       - name: E-posta ile gonder
         timeout-minutes: 5
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          MAIL_BOS_GUN: 'false'
         run: python gonder.py cikti "${{ steps.tarih.outputs.gun }}"
 
       # ── Dead-man's switch (Gemini #54) ────────────────────────────────

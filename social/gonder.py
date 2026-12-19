@@ -14,6 +14,9 @@ GUN     = sys.argv[2] if len(sys.argv) > 2 else ''
 # Haftalik is akisi ayni gondericiyi kullanir; konu ve "video yok" metni ondan gelir.
 KONU    = os.environ.get('MAIL_KONU', 'mac radari')
 BOS_NOT = os.environ.get('MAIL_BOS_NOT')
+# 'false': video yoksa mail atma (radar + kadro, kurucu kararı 19 Aralık). İş hata verirse
+# ETL alarmı, hiç koşmazsa sağlık raporu haber verir.
+BOS_GUN_MAILI = os.environ.get('MAIL_BOS_GUN', 'true') != 'false'
 
 MB = 1024 * 1024
 EK_SINIRI = 20 * MB          # Resend toplam ek sınırı ~40MB; yarısında duruyoruz
@@ -50,6 +53,8 @@ def main():
     dosyalar = sorted(f for f in os.listdir(KLASOR) if f.endswith('.mp4')) if os.path.isdir(KLASOR) else []
     if not ANAHTAR:
         print('::warning::RESEND_API_KEY yok - mail gonderilemedi'); return 0
+    if not dosyalar and not BOS_GUN_MAILI:
+        print('video yok - mail gonderilmedi (MAIL_BOS_GUN=false)'); return 0
     if not dosyalar:
         print('video yok - "video yok" bilgilendirme maili gonderiliyor')
         return gonder(bos_gun_maili())
